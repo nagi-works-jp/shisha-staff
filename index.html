@@ -197,6 +197,7 @@ label,.lab{display:grid;gap:6px;font-weight:700;font-size:15px}
   <!-- スタッフ成績 -->
   <div id="v-staff" hidden>
     <section><p class="note" style="margin:0">自己採点の平均・作った回数・考えたレシピの数。点数はどれも本人がログインしてつけたものです。</p></section>
+    <section><h2>並び替え</h2><div class="chips" id="stSort"></div></section>
     <section><div class="stat" id="stat"></div></section>
   </div>
 
@@ -494,6 +495,9 @@ function renderDet(){
 }
 
 // ---------- staff stats ----------
+const ST_SORT=[["name","50音順"],["avg","自己採点の平均"],["n","自己採点の回数"],["made","注文で作った回数"],["own","考えたレシピ数"]];
+let stSort={k:"avg",rev:false};try{const v=JSON.parse(localStorage.getItem("shishaStaffSort")||"null");if(v&&ST_SORT.some(x=>x[0]===v.k))stSort=v}catch{}
+$("stSort").onclick=e=>{const b=e.target.closest("[data-st]");if(!b)return;const k=b.dataset.st;stSort=k===stSort.k?{k,rev:!stSort.rev}:{k,rev:false};try{localStorage.setItem("shishaStaffSort",JSON.stringify(stSort))}catch{}renderStaff()};
 function renderStaff(){
   const all=allScores();
   const rows=Object.entries(staff).map(([u,s])=>{
@@ -503,7 +507,11 @@ function renderStaff(){
     const best=Object.entries(per).map(([id,l])=>({r:recipes.find(x=>x.id===id),a:l.reduce((p,q)=>p+q,0)/l.length})).filter(x=>x.r).sort((a,b)=>b.a-a.a).slice(0,3);
     const made=orders.filter(o=>o.maker===u&&(o.status==="served"||o.status==="done")).length;
     return {u,name:s.name,avg,n:mine.length,made,own:recipes.filter(r=>r.by===u).length,best};
-  }).sort((a,b)=>(b.avg??-1)-(a.avg??-1));
+  });
+  const k=stSort.k,dir=stSort.rev?-1:1;
+  const val={avg:x=>x.avg??-1,n:x=>x.n,made:x=>x.made,own:x=>x.own}[k];
+  rows.sort((a,b)=>dir*(k==="name"?a.name.localeCompare(b.name,"ja"):val(b)-val(a))||a.name.localeCompare(b.name,"ja"));
+  $("stSort").innerHTML=ST_SORT.map(([key,l])=>`<button class="chip" data-st="${key}" aria-pressed="${key===k}">${l}${key===k?(stSort.rev?" ↑":" ↓"):""}</button>`).join("");
   $("stat").innerHTML=rows.length?rows.map(x=>`<div class="card">
     <div class="row"><b style="font-size:20px">${esc(x.name)}</b><div class="score"><span class="big">${f1(x.avg)}</span><br><small>自己採点の平均</small></div></div>
     <div class="note">自己採点 ${x.n}回 ・ 注文で作った ${x.made}回 ・ 考えたレシピ ${x.own}個</div>
