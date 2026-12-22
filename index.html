@@ -583,8 +583,8 @@ const L={
 };
 const loc=fn=>{fn();L.save();render()};
 const api={
-  async addFlavor(n,b=""){if(flavorList.includes(n))return;if(local)return loc(()=>{flavorList.push(n);if(b)flBrand[n]=b});await db.doc("flavors/"+flId(n)).set({name:n,...(b?{brand:b}:{}),at:Date.now()})},
-  async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n]});await db.doc("flavors/"+flId(n)).delete()},
+  async addFlavor(n,b=""){if(flavorList.includes(n))return;if(local)return loc(()=>{flavorList.push(n);if(b)flBrand[n]=b});await db.doc("flsets/"+flId(b||"-")).set({brand:b||"",names:firebase.firestore.FieldValue.arrayUnion(n),at:Date.now()},{merge:true})},
+  async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n]});await db.doc("flsets/"+flId(flBrand[n]||"-")).set({names:firebase.firestore.FieldValue.arrayRemove(n)},{merge:true})},
   async addRecipe(o){if(local)return loc(()=>recipes.push(o));await db.doc("recipes/"+o.id).set(o)},
   async patchRecipe(id,p){if(local)return loc(()=>Object.assign(recipes.find(r=>r.id===id),p));await db.doc("recipes/"+id).update(p)},
   async delRecipe(id){if(local)return loc(()=>recipes=recipes.filter(r=>r.id!==id));await db.doc("recipes/"+id).delete()},
@@ -760,7 +760,7 @@ const timer=setTimeout(()=>{if(!db)goLocal();else $("status").textContent="ãŠåº
   let first=true;
   db.doc("config/main").onSnapshot(s=>{cfg=s.exists?{...DEF,...s.data()}:{...DEF};render()},()=>{});
   db.collection("recipes").onSnapshot(s=>{recipes=rows(s);render()},fail);
-  db.collection("flavors").onSnapshot(s=>{const l=rows(s).filter(r=>r.name);flavorList=l.map(r=>r.name);flBrand={};l.forEach(r=>{if(r.brand)flBrand[r.name]=r.brand});render()},fail);
+  db.collection("flsets").onSnapshot(s=>{const l=[],fb={},seen=new Set();rows(s).forEach(d=>(d.names||[]).forEach(n=>{if(!seen.has(n)){seen.add(n);l.push(n);if(d.brand)fb[n]=d.brand}}));flavorList=l;flBrand=fb;render()},fail);
   db.collection("orders").onSnapshot(s=>{orders=rows(s);render()},fail);
   db.collection("staff").onSnapshot(s=>{
     staff={};s.docs.forEach(d=>staff[d.id]=d.data());
