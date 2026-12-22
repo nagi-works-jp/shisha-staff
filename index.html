@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>シーシャ スタッフ帳</title>
+<meta name="claude:search" content="シーシャ店のスタッフ用アプリ。卓ごとの注文を受付・作成中・提供中で管理し、炭交換の時間を知らせる。フレーバーの配合比率つきレシピを登録し、作ったスタッフが10点満点で自己採点する。スタッフは名前を選んでパスワードでログインする。味のジャンルやフレーバーで検索でき、スタッフごとの成績も見られる。店員はログインして本人として記録される。暗い煙のようなお店の雰囲気の画面。">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4efe9,#17121a);--card:light-dark(#fffaf4,#231b27);--ink:light-dark(#22161f,#f3e9ee);--sub:light-dark(#6e5d68,#a8949f);
+--line:light-dark(#e3d6cc,#3a2e3e);--ember:light-dark(#d9480f,#ff7a3d);--plum:#3b1f3a;--chip:light-dark(#efe4da,#2e2433);--ok:light-dark(#2b7a4b,#6fd39a);--warn:light-dark(#b42318,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+header{background:var(--plum);color:#f6eaf0;position:relative;overflow:hidden;padding:18px 16px 0}
+header::before,header::after{content:"";position:absolute;border-radius:50%;filter:blur(40px);opacity:.45;pointer-events:none}
+header::before{width:340px;height:220px;background:#ff7a3d;right:-80px;top:-90px}
+header::after{width:300px;height:200px;background:#b36bb0;left:-100px;bottom:-120px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px;position:relative}
+header .wrap{padding:0}
+h1{font:400 clamp(28px,6vw,42px)/1.05 "Dela Gothic One",sans-serif;margin:0 0 4px}
+header p{margin:0;color:#e3cfd9;font-size:15px}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:#e3cfd9}
+.who b{color:#fff}
+.who button{background:none;border:1px solid #7a5578;color:#f6eaf0;border-radius:999px;padding:4px 12px;font-size:13px;min-height:32px}
+nav{display:flex;gap:4px;margin-top:14px;overflow-x:auto}
+nav a{color:#e3cfd9;text-decoration:none;padding:12px 16px;border-radius:12px 12px 0 0;font-weight:700;white-space:nowrap}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+nav a span{display:inline-block;min-width:22px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--ember);color:#fff;font-size:13px;text-align:center}
+.btn{min-height:44px;border-radius:999px;border:0;padding:0 20px;font-weight:700;background:var(--ember);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+.sm{min-height:40px;padding:0 14px;font-size:15px}
+input[type=search],input[type=text],input[type=number],textarea,select{width:100%;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:8px 12px;font-size:16px}
+section{margin:20px 0}
+h2{font-size:15px;color:var(--sub);margin:0 0 8px;font-weight:700}
+.bar2{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.bar2 input[type=search]{flex:1 1 220px;max-width:420px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border-radius:999px;border:1.5px solid transparent;background:var(--chip);padding:0 14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ember);color:#fff}
+.chip small{opacity:.7;margin-left:4px}
+.addfl{display:flex;gap:8px;margin-top:10px;max-width:460px}
+.addfl input{flex:1}
+.now{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:var(--sub)}
+.now b{color:var(--ink)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px;text-align:left;display:grid;gap:10px;width:100%}
+button.card:hover{border-color:var(--ember)}
+.row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.fl{display:flex;flex-wrap:wrap;gap:6px;font-weight:700;font-size:17px}
+.fl span{background:var(--chip);border-radius:8px;padding:2px 9px}
+.fl span.hit{background:var(--ember);color:#fff}
+.fl small{font-weight:500;opacity:.75;margin-left:3px}
+.mix{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--chip)}
+.mix i{display:block;height:100%}
+.score{text-align:center;flex:none}
+.score b{display:block;font:400 34px/1 "Dela Gothic One",sans-serif;color:var(--ember)}
+.score small{font-size:13px;color:var(--sub)}
+.tags{font-size:13px;color:var(--sub)}
+.makers{font-size:13px;color:var(--sub);opacity:.75;display:flex;flex-wrap:wrap;gap:4px 12px;border-top:1px dashed var(--line);padding-top:8px}
+.empty{padding:30px 16px;text-align:center;color:var(--sub);background:var(--card);border-radius:18px;border:1.5px dashed var(--line)}
+.note{font-size:13px;color:var(--sub)}
+.ok{color:var(--ok);font-weight:700}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.col h2{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--ink);border-bottom:3px solid var(--line);padding-bottom:6px}
+.col[data-s=new] h2{border-color:#b36bb0}.col[data-s=making] h2{border-color:var(--ember)}.col[data-s=served] h2{border-color:var(--ok)}
+.col .stack{display:grid;gap:10px}
+.ord{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px}
+.ord .t{font:400 26px/1 "Dela Gothic One",sans-serif}
+.ord .acts{justify-content:flex-start}
+.ord.due{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn) inset}
+.due .coal{color:var(--warn);font-weight:700}
+.time{font-size:14px;color:var(--sub)}
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.big{font:400 40px/1 "Dela Gothic One",sans-serif;color:var(--ember)}
+dialog{border:0;border-radius:20px;padding:0;width:min(580px,94vw);max-height:90vh;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#000a}
+.dlg{padding:20px;display:grid;gap:14px}
+.dlg h3{margin:0;font:400 24px/1.2 "Dela Gothic One",sans-serif}
+label,.lab{display:grid;gap:6px;font-weight:700;font-size:15px}
+.pts{display:flex;flex-wrap:wrap;gap:6px}
+.pts button{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.pts button[aria-pressed=true]{background:var(--ember);border-color:var(--ember);color:#fff}
+.pick{max-height:170px;overflow:auto;padding:2px}
+.ratio{display:grid;gap:6px}
+.rrow{display:grid;grid-template-columns:minmax(0,1fr) 6.5em;gap:8px;align-items:center}
+.rrow i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rrow input{text-align:right}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:6em minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:15px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--ember)}
+.bar .tr{background:var(--chip);border-radius:6px}
+.hist{font-size:14px;color:var(--sub);display:grid;gap:4px;max-height:180px;overflow:auto}
+.how{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:10px 12px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.danger{color:var(--warn)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+#gate{position:fixed;inset:0;background:var(--plum);color:#f6eaf0;display:none;place-items:center;padding:20px;z-index:5;overflow:auto}
+#gate.on{display:grid}
+#gate .box{width:min(440px,100%);display:grid;gap:16px}
+#gate h2{font:400 clamp(30px,8vw,42px)/1.1 "Dela Gothic One",sans-serif;color:#fff;margin:0}
+#gate p{margin:0;color:#e3cfd9}
+#gate input{background:#2a1729;border-color:#5a3a58;color:#fff}
+#gate .step{background:#ffffff14;border-radius:14px;padding:12px 14px;font-size:15px}
+.gnames{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.gnames button{min-height:64px;border-radius:16px;border:2px solid #7a5578;background:#2a1729;color:#fff;font-size:20px;font-weight:700}
+#gAdmin[aria-pressed=true],.gnames button[aria-pressed=true]{background:var(--ember);border-color:var(--ember)}
+.srow .pin{flex:0 0 7.5em}
+.bsel{min-height:44px;border-radius:12px;padding:0 10px;font-size:16px;margin-bottom:8px;max-width:100%}
+.set h4{margin:6px 0 0;font-size:16px}
+.srow{display:flex;gap:8px;align-items:center}
+.srow input{flex:1}
+.srow button{min-height:44px;min-width:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 10px;font-weight:700}
+.slist{display:grid;gap:6px;max-height:240px;overflow:auto;padding:2px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+  <form class="box" id="gateForm">
+    <h2 id="gateT">スタッフログイン</h2>
+    <p id="gateMsg">自分の名前を選んで、パスワードを入れてください。</p>
+    <div class="gnames" id="gNames"></div>
+    <button type="button" class="btn ghost" id="gAdmin" style="color:#f6eaf0;border-color:#7a5578" aria-pressed="false">管理者</button>
+    <label style="color:#fff" id="gPinL" hidden><span id="gPinT">パスワード</span>
+      <input type="password" id="gPin" inputmode="numeric" maxlength="12" autocomplete="off">
+    </label>
+    <p id="gErr" style="color:#ffb4a8;font-weight:700" hidden></p>
+    <button class="btn" id="gBtn" hidden>ログイン</button>
+    <button type="button" class="btn ghost" id="gLook" style="color:#f6eaf0;border-color:#7a5578">登録しないで見るだけ</button>
+  </form>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="who" id="who"></div>
+    <h1 id="ttl">スタッフ帳</h1>
+    <p id="sub">注文・レシピ・自己採点を、お店のみんなで</p>
+    <nav aria-label="画面">
+      <a href="#orders" data-v="orders">注文<span id="nOrd" hidden></span></a>
+      <a href="#recipes" data-v="recipes">レシピ</a>
+      <a href="#staff" data-v="staff">スタッフ成績</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 注文 -->
+  <div id="v-orders">
+    <section class="bar2">
+      <span class="note" id="coalNote"></span>
+      <button class="btn" id="ordBtn">＋ 注文を受ける</button>
+    </section>
+    <div class="cols">
+      <div class="col" data-s="new"><h2>受付 <span id="c-new"></span></h2><div class="stack" id="o-new"></div></div>
+      <div class="col" data-s="making"><h2>作成中 <span id="c-making"></span></h2><div class="stack" id="o-making"></div></div>
+      <div class="col" data-s="served"><h2>提供中 <span id="c-served"></span></h2><div class="stack" id="o-served"></div></div>
+    </div>
+    <section>
+      <details id="doneBox"><summary>今日おわった注文（<span id="c-done">0</span>件）</summary><div class="list" id="o-done" style="margin-top:12px"></div></details>
+    </section>
+  </div>
+
+  <!-- レシピ -->
+  <div id="v-recipes" hidden>
+    <section class="bar2">
+      <input type="search" id="q" placeholder="フレーバー名でさがす（例：ピーチ）" aria-label="フレーバー名でさがす">
+      <button class="btn" id="addBtn">＋ 新しいレシピ</button>
+    </section>
+    <section>
+      <h2>どんな味？</h2>
+      <div class="chips" id="genres"></div>
+    </section>
+    <section>
+      <h2>フレーバーをタッチ（いくつでも）</h2>
+      <select id="rBrand" class="bsel" aria-label="ブランドで絞る"></select>
+      <div class="chips" id="flavors"></div>
+      <form class="addfl" id="flForm">
+        <input type="text" id="flBr" list="brList" placeholder="ブランド（なくてもいい）" aria-label="ブランド" style="flex:0 0 9em"><input type="text" id="flNew" placeholder="フレーバーを追加（例：ダブルアップル）" aria-label="フレーバーを追加"><datalist id="brList"></datalist>
+        <button class="btn">追加</button>
+      </form>
+    </section>
+    <section><div class="now" id="now"></div></section>
+    <section><div class="list" id="list"></div></section>
+  </div>
+
+  <!-- スタッフ成績 -->
+  <div id="v-staff" hidden>
+    <section><p class="note" style="margin:0">自己採点の平均・作った回数・考えたレシピの数。点数はどれも本人がログインしてつけたものです。</p></section>
+    <section><div class="stat" id="stat"></div></section>
+  </div>
+
+  <p class="note" id="status">読み込み中…</p>
+</main>
+
+<!-- レシピ登録 -->
+<dialog id="addDlg">
+  <form class="dlg" id="addForm">
+    <h3>新しいレシピ</h3>
+    <div class="lab">フレーバーを選ぶ（2つ以上）
+      <div class="srow"><select id="aBrand" class="bsel" aria-label="ブランドで絞る"></select><input type="search" id="aFlQ" placeholder="名前でさがす" aria-label="フレーバーを名前でさがす"></div>
+      <div class="chips pick" id="aFlPick" style="max-height:40vh;overflow:auto"></div></div>
+    <label>リストにない時はここに書く（「、」で区切る）
+      <input type="text" id="aFl" placeholder="例：ヨーグルト、ライチ">
+    </label>
+    <div class="lab">配合（％）<span class="note" id="aSum"></span><div class="ratio" id="aRatio"></div>
+      <div><button type="button" class="btn ghost sm" id="aEven">均等にする</button></div></div>
+    <label>葉の量（g・なくてもOK）
+      <input type="number" id="aGram" min="1" max="100" step="1" placeholder="例：18">
+    </label>
+    <div class="lab">ジャンル（いくつでも）<div class="chips" id="aGen"></div></div>
+    <div class="lab">自己採点（10点満点）<div class="pts" id="aPts"></div></div>
+    <label>作り方メモ（詰め方・炭・ボウルなど）
+      <textarea id="aHow" rows="3" placeholder="例：ふんわり詰め、炭3個、最初の5分は強め"></textarea>
+    </label>
+    <p class="note" id="aBy"></p>
+    <div class="acts">
+      <button type="button" class="btn ghost" data-close>やめる</button>
+      <button class="btn">登録する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- レシピ詳細 -->
+<dialog id="detDlg">
+  <div class="dlg" id="det"></div>
+  <form class="dlg" id="rateForm" style="padding-top:0">
+    <b id="rT"></b>
+    <div class="pts" id="rPts"></div>
+    <label>ひとこと（なくてもOK）
+      <input type="text" id="rMemo" placeholder="例：甘さ強め、女性客に人気">
+    </label>
+    <div class="acts">
+      <button type="button" class="btn ghost danger" id="delBtn" hidden>このレシピを消す</button>
+      <button type="button" class="btn ghost" data-close>とじる</button>
+      <button class="btn" id="rBtn">点数を入れる</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 注文を受ける -->
+<dialog id="ordDlg">
+  <form class="dlg" id="ordForm">
+    <h3>注文を受ける</h3>
+    <label>卓番号
+      <input type="text" id="oTable" placeholder="例：3" maxlength="10" required>
+    </label>
+    <label>レシピ
+      <select id="oRecipe"></select>
+    </label>
+    <label>メモ（好み・レシピにない時の配合など）
+      <input type="text" id="oNote" placeholder="例：甘め、ミント少なめ">
+    </label>
+    <div class="acts">
+      <button type="button" class="btn ghost" data-close>やめる</button>
+      <button class="btn">受付に入れる</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 設定 -->
+<dialog id="setDlg">
+  <div class="dlg set">
+    <h3>設定</h3>
+    <p class="note" style="margin:0">ここで変えた事は、すぐにお店のみんなの画面に出ます。開けるのは管理者だけです。</p>
+    <h4>アプリの名前</h4>
+    <div class="srow"><input type="text" id="sTtl" aria-label="アプリの名前"><button type="button" id="sTtlOk">保存</button></div>
+    <h4>ひとこと</h4>
+    <div class="srow"><input type="text" id="sSub" aria-label="ひとこと"><button type="button" id="sSubOk">保存</button></div>
+    <h4>パスワードの桁数</h4>
+    <p class="note" style="margin:0">これから決めるパスワードの桁数です（数字だけ）。今のパスワードはそのまま使えます。</p>
+    <div class="srow"><select id="sLen" class="bsel" aria-label="パスワードの桁数" style="margin:0"></select><button type="button" id="sLenOk">保存</button></div>
+    <h4>管理者のパスワード</h4>
+    <div class="srow"><input type="password" id="sAdm" inputmode="numeric" placeholder="新しいパスワード" aria-label="管理者の新しいパスワード" autocomplete="new-password"><button type="button" id="sAdmOk">変える</button></div>
+    <h4>炭交換の目安（分）</h4>
+    <div class="srow"><input type="number" id="sCoal" min="5" max="90" aria-label="炭交換の目安（分）"><button type="button" id="sCoalOk">保存</button></div>
+    <h4>味のジャンル</h4>
+    <div class="slist" id="sGen"></div>
+    <div class="srow"><input type="text" id="sGenNew" placeholder="ジャンルを足す（例：ナッツ系）" aria-label="ジャンルを足す"><button type="button" id="sGenAdd">追加</button></div>
+    <h4>フレーバー</h4>
+    <div class="srow"><select id="sBrand" class="bsel" aria-label="ブランドで絞る"></select><button type="button" id="sBrDel">このブランドを全部消す</button></div>
+    <div class="slist" id="sFl" style="max-height:50vh;overflow:auto"></div>
+    <h4>スタッフ（名前・パスワード）</h4>
+    <p class="note" style="margin:0">パスワードは、変える時だけ入れてください。空のままなら今のまま。忘れた人は「リセット」を押すと、全部0（例：000）に戻ります。</p>
+    <div class="slist" id="sStaff"></div>
+    <div class="srow"><input type="text" id="sStNew" placeholder="スタッフを足す（名前）" aria-label="足すスタッフの名前"><input type="password" class="pin" id="sStPin" inputmode="numeric" placeholder="パスワード" aria-label="足すスタッフのパスワード" autocomplete="new-password"><button type="button" id="sStAdd">追加</button></div>
+    <h4>注文の片付け</h4>
+    <div><button type="button" class="btn ghost" id="sClean">おわった注文をすべて消す</button></div>
+    <div class="acts"><button type="button" class="btn" data-close>とじる</button></div>
+  </div>
+</dialog>
+
+<dialog id="askDlg">
+  <div class="dlg">
+    <h3 id="askT">本当に消しますか？</h3>
+    <p class="note" style="margin:0" id="askP"></p>
+    <div class="acts">
+      <button class="btn ghost" data-close>やめる</button>
+      <button class="btn" id="askOk">消す</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const DEF={title:"スタッフ帳",sub:"注文・レシピ・自己採点を、お店のみんなで",coal:20,genres:["甘い","あっさり","さっぱり","フルーティー","ミント・スースー","濃い","スパイス","フローラル","デザート系"]};
+const COL=["#ff7a3d","#b36bb0","#f2b134","#4fb3a8","#e25d7c","#7d8cf0","#9ccc65","#c98a5a"];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const splitFl=s=>[...new Set(s.split(/[、,，・\/\s]+/).map(x=>x.trim()).filter(Boolean))];
+const flId=n=>"f"+Array.from(n).map(c=>c.codePointAt(0).toString(36)).join("-").slice(0,180);
+const f1=n=>n==null?"—":(Math.round(n*10)/10).toString();
+const names=r=>(r.mix||[]).map(m=>m.name);
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const mins=t=>Math.max(0,Math.floor((Date.now()-t)/60000));
+
+let cfg={...DEF};
+const G=()=>Array.isArray(cfg.genres)?cfg.genres:DEF.genres;
+const coalMin=()=>Math.min(90,Math.max(5,+cfg.coal||DEF.coal));
+const ME_KEY="shishaStaffMe",ADM_KEY="shishaStaffAdmin";
+// SHA-256 written out, so it gives the same answer on every phone and browser
+const sha=async t=>{
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const b=[...new TextEncoder().encode(t)],l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);
+  for(let i=7;i>=0;i--)b.push(i>3?0:(l>>>(i*8))&255);
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const R=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<b.length;o+=64){
+    const W=new Array(64);
+    for(let i=0;i<16;i++)W[i]=(b[o+i*4]<<24)|(b[o+i*4+1]<<16)|(b[o+i*4+2]<<8)|b[o+i*4+3];
+    for(let i=16;i<64;i++){const s0=R(W[i-15],7)^R(W[i-15],18)^(W[i-15]>>>3),s1=R(W[i-2],17)^R(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)|0}
+    let[a,c,d,e,f,g,h,k]=H;
+    for(let i=0;i<64;i++){const t1=(k+(R(f,6)^R(f,11)^R(f,25))+((f&g)^(~f&h))+K[i]+W[i])|0,t2=((R(a,2)^R(a,13)^R(a,22))+((a&c)^(a&d)^(c&d)))|0;k=h;h=g;g=f;f=(e+t1)|0;e=d;d=c;c=a;a=(t1+t2)|0}
+    H=H.map((x,i)=>(x+[a,c,d,e,f,g,h,k][i])|0);
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("");
+};
+const pinHash=(sid,pin)=>sha(sid+":"+pin);
+const pinLen=()=>Math.min(8,Math.max(3,+cfg.pinLen||3));
+const pinBad=v=>!new RegExp(`^[0-9]{${pinLen()}}$`).test(v)?`パスワードは${pinLen()}桁の数字にしてください`:"";
+let admMode=false;
+const admHash=()=>cfg.adminPin||null;
+let flBrand={},brSel={r:"",a:"",s:""};
+const NB="（ブランドなし）";
+const brands=()=>[...new Set(flavorList.map(f=>flBrand[f]||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||a.localeCompare(b,"ja"));
+const inBr=(f,b)=>!b||(b===NB?!flBrand[f]:flBrand[f]===b);
+function fillBr(id,k,allLabel){const el=$(id),l=brands();if(brSel[k]&&brSel[k]!==NB&&!l.includes(brSel[k]))brSel[k]="";el.innerHTML=`<option value="">${allLabel}</option>`+l.map(b=>`<option value="${esc(b||NB)}">${esc(b||NB)}（${flavorList.filter(f=>(flBrand[f]||"")===b).length}）</option>`).join("");el.value=brSel[k]}
+let recipes=[],flavorList=[],staff={},scores={},orders=[],db=null,user=null,me=null,owner=false,admin=false,canWrite=true,lookOnly=false,local=false;
+const subs={};
+const sel={genres:new Set(),flavors:new Set(),q:""};
+let aPt=0,rPt=0,aGen=new Set(),aPick=[],aPct={},openId=null,view="orders";
+
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1900)}
+const myName=()=>me&&staff[me]?.name;
+const nameOf=id=>staff[id]?.name||"名前なし";
+const allScores=()=>Object.entries(scores).flatMap(([u,l])=>l.map(r=>({...r,by:u})));
+const can=()=>!!myName()&&(canWrite||local);
+
+function stats(id){
+  const rs=allScores().filter(r=>r.recipeId===id);
+  const avg=rs.length?rs.reduce((a,r)=>a+r.score,0)/rs.length:null;
+  const by={};rs.forEach(r=>(by[r.by]??=[]).push(r.score));
+  const makers=Object.entries(by).map(([u,s])=>({u,m:nameOf(u),avg:s.reduce((a,b)=>a+b,0)/s.length,n:s.length})).sort((a,b)=>b.avg-a.avg);
+  return {rs,avg,makers};
+}
+const mixBar=mix=>`<div class="mix" aria-hidden="true">${(mix||[]).map((m,i)=>`<i style="width:${+m.pct||0}%;background:${COL[i%COL.length]}"></i>`).join("")}</div>`;
+const mixText=(mix,hit=()=>false)=>(mix||[]).map((m,i)=>`<span class="${hit(m.name)?"hit":""}">${esc(m.name)}<small>${esc(m.pct)}%</small></span>`).join("");
+
+// ---------- views ----------
+function setView(){
+  const h=location.hash.slice(1);view=["orders","recipes","staff"].includes(h)?h:"orders";
+  for(const v of["orders","recipes","staff"])$("v-"+v).hidden=v!==view;
+  document.querySelectorAll("nav a").forEach(a=>a.dataset.v===view?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  render();
+}
+addEventListener("hashchange",setView);
+
+function renderWho(){
+  const n=myName();
+  const set=admin?`<button id="setBtn">設定</button>${admMode?`<button id="admOut">管理者をやめる</button>`:""}`:"";
+  $("who").innerHTML=(n?`<span>ログイン中：<b>${esc(n)}</b></span><button id="logout">ログアウト</button>`
+    :`<span>${local?"この端末だけのお試しモード・":""}ログインしていません</span><button id="login">スタッフログイン</button>`)+set;
+  $("addBtn").disabled=!can();$("ordBtn").disabled=!can();$("rBtn").disabled=!can();
+  $("rT").textContent=can()?`${n}が作ったら何点？（自己採点）`:"点数を入れるにはスタッフログインが必要です";
+  $("aBy").textContent=n?`${n}の自己採点として残ります`:"";
+  $("ttl").textContent=cfg.title||DEF.title;$("sub").textContent=cfg.sub||DEF.sub;document.title="シーシャ "+(cfg.title||DEF.title);
+}
+
+function render(){
+  renderWho();
+  const live=orders.filter(o=>o.status!=="done");
+  $("nOrd").hidden=!live.length;$("nOrd").textContent=live.length;
+  if(view==="orders")renderOrders();
+  if(view==="recipes")renderRecipes();
+  if(view==="staff")renderStaff();
+  if(openId)renderDet();
+}
+
+// ---------- orders ----------
+function ordCard(o){
+  const r=recipes.find(x=>x.id===o.recipeId);
+  const mixHtml=r?`<div class="fl">${mixText(r.mix)}</div>${mixBar(r.mix)}${r.grams?`<span class="note">葉 ${esc(r.grams)}g</span>`:""}`:`<div class="note">レシピなし</div>`;
+  const who=o.maker?`担当：${esc(nameOf(o.maker))}`:`受けた人：${esc(nameOf(o.by))}`;
+  let btns="",time="";
+  if(o.status==="new"){time=`受付から <b data-t="${o.at}">${mins(o.at)}</b>分`;btns=`<button class="btn sm" data-go="making" data-id="${esc(o.id)}">自分が作る</button><button class="btn ghost sm danger" data-cancel="${esc(o.id)}">取り消し</button>`}
+  if(o.status==="making"){time=`作り始めて <b data-t="${o.makeAt||o.at}">${mins(o.makeAt||o.at)}</b>分`;btns=`<button class="btn sm" data-go="served" data-id="${esc(o.id)}">出した</button>`}
+  if(o.status==="served"){
+    const left=coalMin()-mins(o.coalAt||o.servedAt);
+    time=`出してから <b data-t="${o.servedAt}">${mins(o.servedAt)}</b>分 ／ <span class="coal" data-coal="${o.coalAt||o.servedAt}">${left>0?`炭交換まで ${left}分`:"炭交換の時間です"}</span>${o.coalN?`（交換${o.coalN}回）`:""}`;
+    btns=`<button class="btn sm" data-coalok="${esc(o.id)}">炭交換した</button><button class="btn ghost sm" data-go="done" data-id="${esc(o.id)}">おわり</button>${r&&can()?`<button class="btn ghost sm" data-rate="${esc(r.id)}">自己採点</button>`:""}`;
+  }
+  const due=o.status==="served"&&coalMin()-mins(o.coalAt||o.servedAt)<=0;
+  return `<div class="ord${due?" due":""}" data-oid="${esc(o.id)}">
+    <div class="row"><span class="t">${esc(o.table)}番</span><span class="time">${time}</span></div>
+    ${mixHtml}
+    ${o.note?`<div>メモ：${esc(o.note)}</div>`:""}
+    <div class="note">${who}</div>
+    ${can()?`<div class="acts">${btns}</div>`:""}
+  </div>`;
+}
+function renderOrders(){
+  $("coalNote").textContent=`炭交換の目安：${coalMin()}分ごと`;
+  for(const s of["new","making","served"]){
+    const l=orders.filter(o=>o.status===s).sort((a,b)=>(a.at||0)-(b.at||0));
+    $("o-"+s).innerHTML=l.map(ordCard).join("")||`<div class="empty" style="padding:18px">なし</div>`;
+    $("c-"+s).textContent=l.length;
+  }
+  const done=orders.filter(o=>o.status==="done"&&(o.doneAt||0)>=today0()).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  $("c-done").textContent=done.length;
+  $("o-done").innerHTML=done.map(o=>{const r=recipes.find(x=>x.id===o.recipeId);return `<div class="card"><div class="row"><b>${esc(o.table)}番</b><span class="note">${esc(new Date(o.doneAt).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}))} おわり</span></div><div class="note">${r?esc(names(r).join(" × ")):"レシピなし"}${o.maker?"　担当："+esc(nameOf(o.maker)):""}</div></div>`}).join("")||`<span class="note">まだありません</span>`;
+}
+function tick(){ // update minutes in place, no rebuild
+  if(view!=="orders")return;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=mins(+e.dataset.t));
+  document.querySelectorAll("[data-coal]").forEach(e=>{const left=coalMin()-mins(+e.dataset.coal);e.textContent=left>0?`炭交換まで ${left}分`:"炭交換の時間です";e.closest(".ord").classList.toggle("due",left<=0)});
+}
+setInterval(tick,20000);
+
+// ---------- recipes ----------
+function renderRecipes(){
+  fillBr("rBrand","r","使われているフレーバー");$("brList").innerHTML=brands().filter(Boolean).map(b=>`<option value="${esc(b)}">`).join("");
+  const cnt={};if(brSel.r)flavorList.filter(f=>inBr(f,brSel.r)).forEach(f=>cnt[f]=0);recipes.forEach(r=>names(r).forEach(f=>cnt[f]=(cnt[f]||0)+1));
+  sel.flavors.forEach(f=>cnt[f]??=0);
+  const fls=Object.keys(cnt).filter(f=>!brSel.r||inBr(f,brSel.r)||sel.flavors.has(f)).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ja"));
+  [...sel.genres].forEach(g=>{if(!G().includes(g))sel.genres.delete(g)});
+  $("genres").innerHTML=G().map(g=>`<button class="chip" data-g="${esc(g)}" aria-pressed="${sel.genres.has(g)}">${esc(g)}<small>${recipes.filter(r=>(r.genres||[]).includes(g)).length}</small></button>`).join("");
+  $("flavors").innerHTML=fls.length?fls.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${sel.flavors.has(f)}">${esc(f)}<small>${cnt[f]}</small></button>`).join(""):`<span class="note">${brSel.r?"このブランドのフレーバーはありません":"まだレシピに使われたフレーバーがありません。上でブランドを選ぶと全部出ます"}</span>`;
+  const q=sel.q.trim();
+  const shown=recipes.filter(r=>{
+    const fl=names(r),gs=r.genres||[];
+    if([...sel.genres].some(g=>!gs.includes(g)))return false;
+    if([...sel.flavors].some(f=>!fl.includes(f)))return false;
+    if(q&&!fl.some(f=>f.includes(q)))return false;
+    return true}).map(r=>({r,s:stats(r.id)})).sort((a,b)=>(b.s.avg??-1)-(a.s.avg??-1)||b.s.rs.length-a.s.rs.length);
+  const parts=[...sel.genres,...sel.flavors];if(q)parts.push("「"+q+"」");
+  $("now").innerHTML=(parts.length?`<span><b>${esc(parts.join("＋"))}</b> のレシピ</span>`:`<span>ぜんぶのレシピ</span>`)+` <span>${shown.length}件・点数が高い順</span>`+(parts.length?` <button class="chip" id="clear">選ぶのをやめる</button>`:"");
+  const hit=f=>sel.flavors.has(f)||(q&&f.includes(q));
+  $("list").innerHTML=shown.length?shown.map(({r,s})=>`
+    <button class="card" data-id="${esc(r.id)}">
+      <div class="row"><div class="fl">${mixText(r.mix,hit)}</div><div class="score"><b>${f1(s.avg)}</b><small>総合・${s.rs.length}回</small></div></div>
+      ${mixBar(r.mix)}
+      <div class="tags">${esc((r.genres||[]).join("・"))}${r.grams?`　葉 ${esc(r.grams)}g`:""}</div>
+      ${s.makers.length?`<div class="makers">${s.makers.map(m=>`<span>${esc(m.m)} ${f1(m.avg)}点${m.n>1?`（${m.n}回）`:""}</span>`).join("")}</div>`:""}
+    </button>`).join(""):`<div class="empty">${recipes.length?"この条件のレシピはまだありません":"まだレシピがありません。<br>スタッフログインして「＋ 新しいレシピ」から始めてください"}</div>`;
+}
+function renderDet(){
+  const r=recipes.find(x=>x.id===openId);
+  if(!r){$("detDlg").close();openId=null;return}
+  const s=stats(r.id);
+  $("delBtn").hidden=!(admin||(r.by&&r.by===me));
+  $("det").innerHTML=`
+    <h3>${esc(names(r).join(" × "))}</h3>
+    <div class="tags">${esc((r.genres||[]).join("・"))}${r.by?`　／ 考えた人：${esc(nameOf(r.by))}`:""}</div>
+    <div><div class="ratio">${(r.mix||[]).map((m,i)=>`<div class="rrow"><span><i style="background:${COL[i%COL.length]}"></i>${esc(m.name)}</span><b style="text-align:right">${esc(m.pct)}%${r.grams?`（${f1(r.grams*m.pct/100)}g）`:""}</b></div>`).join("")}</div>${mixBar(r.mix)}${r.grams?`<p class="note">葉の量 ${esc(r.grams)}g</p>`:""}</div>
+    <div class="score" style="text-align:left"><b>${f1(s.avg)}</b><small>総合点（${s.rs.length}回の自己採点の平均）</small></div>
+    ${s.makers.length?`<div><b style="font-size:15px">スタッフごとの自己採点</b><div class="bars" style="margin-top:8px">${s.makers.map(m=>`
+      <div class="bar"><span>${esc(m.m)}</span><span class="tr"><i style="width:${m.avg*10}%"></i></span><span>${f1(m.avg)}点</span></div>`).join("")}</div>
+      <p class="note">点数が高い人に作り方を聞いてみよう。</p></div>`:""}
+    ${r.how?`<div><b style="font-size:15px">作り方メモ</b><div class="how">${esc(r.how)}</div></div>`:""}
+    ${s.rs.length?`<details><summary>自己採点の記録（${s.rs.length}件）</summary><div class="hist">${s.rs.slice().sort((a,b)=>(b.at||0)-(a.at||0)).map(x=>`<span>${esc(new Date(x.at).toLocaleDateString("ja-JP"))}　${esc(nameOf(x.by))}　${esc(x.score)}点${x.memo?"　"+esc(x.memo):""}</span>`).join("")}</div></details>`:""}`;
+}
+
+// ---------- staff stats ----------
+function renderStaff(){
+  const all=allScores();
+  const rows=Object.entries(staff).map(([u,s])=>{
+    const mine=all.filter(x=>x.by===u);
+    const avg=mine.length?mine.reduce((a,x)=>a+x.score,0)/mine.length:null;
+    const per={};mine.forEach(x=>(per[x.recipeId]??=[]).push(x.score));
+    const best=Object.entries(per).map(([id,l])=>({r:recipes.find(x=>x.id===id),a:l.reduce((p,q)=>p+q,0)/l.length})).filter(x=>x.r).sort((a,b)=>b.a-a.a).slice(0,3);
+    const made=orders.filter(o=>o.maker===u&&(o.status==="served"||o.status==="done")).length;
+    return {u,name:s.name,avg,n:mine.length,made,own:recipes.filter(r=>r.by===u).length,best};
+  }).sort((a,b)=>(b.avg??-1)-(a.avg??-1));
+  $("stat").innerHTML=rows.length?rows.map(x=>`<div class="card">
+    <div class="row"><b style="font-size:20px">${esc(x.name)}</b><div class="score"><span class="big">${f1(x.avg)}</span><br><small>自己採点の平均</small></div></div>
+    <div class="note">自己採点 ${x.n}回 ・ 注文で作った ${x.made}回 ・ 考えたレシピ ${x.own}個</div>
+    ${x.best.length?`<div><b style="font-size:14px">得意なレシピ</b>${x.best.map(b=>`<div class="bar" style="grid-template-columns:minmax(0,1fr) 4.5em"><span>${esc(names(b.r).join(" × "))}</span><span>${f1(b.a)}点</span></div>`).join("")}</div>`:""}
+  </div>`).join(""):`<div class="empty">まだスタッフが登録されていません</div>`;
+}
+
+// ---------- recipe form ----------
+function pts(el,set){
+  el.innerHTML=Array.from({length:10},(_,i)=>`<button type="button" data-p="${i+1}" aria-pressed="false">${i+1}</button>`).join("");
+  el.onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;set(+b.dataset.p);[...el.children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+}
+pts($("aPts"),v=>aPt=v);pts($("rPts"),v=>rPt=v);
+const resetPts=el=>[...el.children].forEach(x=>x.setAttribute("aria-pressed","false"));
+const formFl=()=>[...new Set([...aPick,...splitFl($("aFl").value)])];
+function even(){const l=formFl();const base=Math.floor(100/(l.length||1));aPct={};l.forEach((f,i)=>aPct[f]=i===l.length-1?100-base*(l.length-1):base)}
+function renderForm(){
+  fillBr("aBrand","a","ぜんぶのブランド");const q=$("aFlQ").value.trim();
+  const fls=[...new Set([...flavorList,...recipes.flatMap(names)])].filter(f=>aPick.includes(f)||(inBr(f,brSel.a)&&(!q||f.includes(q)))).sort((a,b)=>(aPick.includes(b)-aPick.includes(a))||a.localeCompare(b,"ja"));
+  $("aFlPick").innerHTML=fls.map(f=>`<button type="button" class="chip" data-p="${esc(f)}" aria-pressed="${aPick.includes(f)}">${esc(f)}</button>`).join("");
+  $("aGen").innerHTML=G().map(g=>`<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${aGen.has(g)}">${esc(g)}</button>`).join("");
+  renderRatio();
+}
+function renderRatio(){
+  const l=formFl();
+  l.forEach(f=>{if(!(f in aPct))aPct[f]=0});
+  const box=$("aRatio"),have=[...box.querySelectorAll("input")].map(i=>i.dataset.f);
+  if(have.join("\n")!==l.join("\n")){
+    box.innerHTML=l.map((f,i)=>`<div class="rrow"><span><i style="background:${COL[i%COL.length]}"></i>${esc(f)}</span><input type="number" min="0" max="100" step="5" inputmode="numeric" data-f="${esc(f)}" value="${aPct[f]}" aria-label="${esc(f)}の％"></div>`).join("")||`<span class="note">フレーバーを選ぶと、ここで割合を決められます</span>`;
+  }
+  const sum=l.reduce((a,f)=>a+(+aPct[f]||0),0);
+  $("aSum").textContent=l.length?`合計 ${sum}%${sum===100?" ✓":"（100%にしてください）"}`:"";
+}
+$("aFlPick").onclick=e=>{const b=e.target.closest("[data-p]");if(!b)return;const f=b.dataset.p;aPick=aPick.includes(f)?aPick.filter(x=>x!==f):[...aPick,f];b.setAttribute("aria-pressed",aPick.includes(f));even();renderRatio();[...$("aRatio").querySelectorAll("input")].forEach(i=>i.value=aPct[i.dataset.f])};
+$("aFl").addEventListener("input",()=>{renderRatio()});
+$("aBrand").onchange=e=>{brSel.a=e.target.value;renderForm()};
+$("aFlQ").addEventListener("input",()=>renderForm());
+$("rBrand").onchange=e=>{brSel.r=e.target.value;render()};
+$("sBrand").onchange=e=>{brSel.s=e.target.value;renderSet()};
+$("aRatio").addEventListener("input",e=>{const i=e.target.closest("input");if(!i)return;aPct[i.dataset.f]=Math.max(0,Math.min(100,+i.value||0));renderRatio()});
+$("aEven").onclick=()=>{even();renderRatio();[...$("aRatio").querySelectorAll("input")].forEach(i=>i.value=aPct[i.dataset.f])};
+$("aGen").onclick=e=>{const b=e.target.closest("[data-g]");if(!b)return;const g=b.dataset.g;aGen.has(g)?aGen.delete(g):aGen.add(g);b.setAttribute("aria-pressed",aGen.has(g))};
+
+// ---------- clicks ----------
+document.addEventListener("click",e=>{
+  const t=e.target;
+  const g=t.closest("#genres [data-g]");if(g){const v=g.dataset.g;sel.genres.has(v)?sel.genres.delete(v):sel.genres.add(v);render();return}
+  const f=t.closest("#flavors [data-f]");if(f){const v=f.dataset.f;sel.flavors.has(v)?sel.flavors.delete(v):sel.flavors.add(v);render();return}
+  if(t.closest("#clear")){sel.genres.clear();sel.flavors.clear();sel.q="";$("q").value="";render();return}
+  if(t.closest("#login")){lookOnly=false;showGate();return}
+  if(t.closest("#logout")){setMe(null);toast("ログアウトしました");showGate();return}
+  if(t.closest("#setBtn")){openSet();return}
+  if(t.closest("#admOut")){setAdm(false);toast("管理者をやめました");return}
+  const c=t.closest("button.card");if(c){openDet(c.dataset.id);return}
+  const rt=t.closest("[data-rate]");if(rt){openDet(rt.dataset.rate);return}
+  const go=t.closest("[data-go]");if(go){moveOrder(go.dataset.id,go.dataset.go);return}
+  const co=t.closest("[data-coalok]");if(co){coalDone(co.dataset.coalok);return}
+  const cn=t.closest("[data-cancel]");if(cn){const id=cn.dataset.cancel;ask("この注文を取り消しますか？","注文が消えます。元に戻せません。",()=>wrap(()=>api.delOrder(id),"取り消しました"));return}
+  const x=t.closest("[data-close]");if(x){x.closest("dialog").close()}
+});
+function openDet(id){openId=id;rPt=0;resetPts($("rPts"));renderDet();$("detDlg").showModal()}
+$("q").addEventListener("input",e=>{sel.q=e.target.value;render()});
+$("addBtn").onclick=()=>{if(!myName()){showGate();return}renderForm();$("addDlg").showModal()};
+$("ordBtn").onclick=()=>{
+  if(!myName()){showGate();return}
+  const l=recipes.map(r=>({r,s:stats(r.id)})).sort((a,b)=>(b.s.avg??-1)-(a.s.avg??-1));
+  $("oRecipe").innerHTML=`<option value="">レシピなし（メモに書く）</option>`+l.map(({r,s})=>`<option value="${esc(r.id)}">${esc(names(r).join(" × "))}${s.avg!=null?`（${f1(s.avg)}点）`:""}</option>`).join("");
+  $("ordDlg").showModal();
+};
+$("detDlg").addEventListener("close",()=>openId=null);
+
+// ---------- storage ----------
+const KEY="shishaStaff1";
+const L={
+  load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"{}");recipes=d.recipes||[];flavorList=d.flavors||[];flBrand=d.flBrand||{};staff=d.staff||{};scores=d.scores||{};orders=d.orders||[];cfg={...DEF,...(d.cfg||{})}}catch{}},
+  save(){try{localStorage.setItem(KEY,JSON.stringify({recipes,flavors:flavorList,flBrand,staff,scores,orders,cfg}))}catch{}}
+};
+const loc=fn=>{fn();L.save();render()};
+const api={
+  async addFlavor(n,b=""){if(flavorList.includes(n))return;if(local)return loc(()=>{flavorList.push(n);if(b)flBrand[n]=b});await db.doc("flavors/"+flId(n)).set({name:n,...(b?{brand:b}:{}),at:Date.now()})},
+  async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n]});await db.doc("flavors/"+flId(n)).delete()},
+  async addRecipe(o){if(local)return loc(()=>recipes.push(o));await db.doc("recipes/"+o.id).set(o)},
+  async patchRecipe(id,p){if(local)return loc(()=>Object.assign(recipes.find(r=>r.id===id),p));await db.doc("recipes/"+id).update(p)},
+  async delRecipe(id){if(local)return loc(()=>recipes=recipes.filter(r=>r.id!==id));await db.doc("recipes/"+id).delete()},
+  async addScore(o){if(local)return loc(()=>(scores[me]??=[]).push(o));await db.doc("points/"+me+"/items/"+o.id).set(o)},
+  async setStaff(u,p){if(local)return loc(()=>staff[u]={...staff[u],...p});await db.doc("staff/"+u).set({...staff[u],...p,at:Date.now()})},
+  async delStaff(u){if(local)return loc(()=>delete staff[u]);await db.doc("staff/"+u).delete()},
+  async addOrder(o){if(local)return loc(()=>orders.push(o));await db.doc("orders/"+o.id).set(o)},
+  async patchOrder(id,p){if(local)return loc(()=>Object.assign(orders.find(o=>o.id===id),p));await db.doc("orders/"+id).update(p)},
+  async delOrder(id){if(local)return loc(()=>orders=orders.filter(o=>o.id!==id));await db.doc("orders/"+id).delete()},
+  async saveCfg(p){cfg={...cfg,...p};if(local)return loc(()=>{});await db.doc("config/main").set({title:cfg.title,sub:cfg.sub,coal:coalMin(),genres:G(),...(cfg.adminPin?{adminPin:cfg.adminPin}:{}),pinLen:pinLen(),at:Date.now()})}
+};
+const wrap=async(p,ok)=>{try{await p();if(ok)toast(ok);if($("setDlg").open)renderSet()}catch{toast("保存できませんでした")}};
+
+// ---------- order actions ----------
+$("ordForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const table=$("oTable").value.trim();if(!table){toast("卓番号を入れてください");return}
+  const o={id:uid(),table,recipeId:$("oRecipe").value||"",note:$("oNote").value.trim(),status:"new",by:me,maker:"",at:Date.now()};
+  wrap(async()=>{await api.addOrder(o);e.target.reset();$("ordDlg").close()},`${table}番の注文を受けました`);
+});
+function moveOrder(id,to){
+  const now=Date.now(),p={status:to};
+  if(to==="making"){p.maker=me;p.makeAt=now}
+  if(to==="served"){p.servedAt=now;p.coalAt=now;p.coalN=0}
+  if(to==="done")p.doneAt=now;
+  wrap(()=>api.patchOrder(id,p),{making:"作成中にしました",served:"提供中にしました",done:"おわりにしました"}[to]);
+}
+function coalDone(id){const o=orders.find(x=>x.id===id);wrap(()=>api.patchOrder(id,{coalAt:Date.now(),coalN:(o?.coalN||0)+1}),"炭交換を記録しました")}
+
+// ---------- recipe actions ----------
+$("flForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(!can()){toast("スタッフログインが必要です");return}
+  const br=$("flBr").value.trim();
+  const ns=splitFl($("flNew").value).map(n=>br?`${n}（${br}）`:n).filter(n=>!flavorList.includes(n));
+  if(!ns.length){toast($("flNew").value.trim()?"もう入っています":"フレーバー名を入れてください");return}
+  wrap(async()=>{for(const n of ns)await api.addFlavor(n,br);$("flNew").value=""},`${ns.join("、")}を追加しました`);
+});
+$("addForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const l=formFl();
+  if(l.length<2){toast("フレーバーを2つ以上選んでください");return}
+  const mix=l.map(f=>({name:f,pct:+aPct[f]||0}));
+  if(mix.reduce((a,m)=>a+m.pct,0)!==100){toast("配合の合計を100%にしてください");return}
+  if(mix.some(m=>m.pct<=0)){toast("0%のフレーバーがあります");return}
+  if(!aPt){toast("自己採点を選んでください");return}
+  const id=uid(),now=Date.now(),gr=+$("aGram").value||0;
+  try{
+    for(const n of splitFl($("aFl").value))if(!flavorList.includes(n))await api.addFlavor(n);
+    await api.addRecipe({id,mix,genres:[...aGen],grams:gr||null,how:$("aHow").value.trim(),by:me,at:now});
+    await api.addScore({id:uid(),recipeId:id,score:aPt,memo:"",at:now});
+    e.target.reset();aGen.clear();aPick=[];aPct={};aPt=0;resetPts($("aPts"));$("aRatio").innerHTML="";
+    $("addDlg").close();render();toast("登録しました");
+  }catch{toast("保存できませんでした")}
+});
+$("rateForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(!myName()){showGate();return}
+  if(!rPt){toast("点数を選んでください");return}
+  wrap(async()=>{await api.addScore({id:uid(),recipeId:openId,score:rPt,memo:$("rMemo").value.trim(),at:Date.now()});$("rMemo").value="";rPt=0;resetPts($("rPts"))},"自己採点を入れました");
+});
+$("delBtn").onclick=()=>{const id=openId;ask("このレシピを消しますか？","レシピが一覧から消えます。元に戻せません。",()=>{$("detDlg").close();wrap(()=>api.delRecipe(id),"消しました")})};
+
+// ---------- login (name + password, remembered on this device) ----------
+let gSel=null;
+const staffList=()=>Object.entries(staff).sort((a,b)=>(a[1].order??99)-(b[1].order??99)||(a[1].at||0)-(b[1].at||0));
+function setAdm(on){admMode=on;admin=owner||on;try{on?localStorage.setItem(ADM_KEY,"1"):localStorage.removeItem(ADM_KEY)}catch{}render()}
+function setMe(sid){me=sid;try{sid?localStorage.setItem(ME_KEY,sid):localStorage.removeItem(ME_KEY)}catch{}render()}
+function showGate(){
+  gSel=null;$("gAdmin").setAttribute("aria-pressed","false");
+  const l=staffList();
+  $("gNames").innerHTML=l.length?l.map(([u,s])=>`<button type="button" data-sid="${esc(u)}" aria-pressed="false">${esc(s.name)}</button>`).join(""):`<p style="margin:0">まだスタッフがいません。ボスが「設定」でスタッフを足してください。</p>`;
+  $("gPinL").hidden=$("gBtn").hidden=$("gErr").hidden=true;$("gPin").value="";
+  $("gate").classList.add("on");
+}
+$("gAdmin").onclick=()=>{gSel="@admin";[...$("gNames").children].forEach(x=>x.setAttribute("aria-pressed","false"));$("gAdmin").setAttribute("aria-pressed","true");
+  $("gPinT").textContent="管理者のパスワード";$("gPinL").hidden=$("gBtn").hidden=false;$("gErr").hidden=true;$("gPin").value="";$("gPin").focus()};
+$("gNames").onclick=e=>{const b=e.target.closest("[data-sid]");if(!b)return;gSel=b.dataset.sid;$("gAdmin").setAttribute("aria-pressed","false");
+  [...$("gNames").children].forEach(x=>x.setAttribute("aria-pressed",x===b));
+  $("gPinT").textContent=`${staff[gSel]?.name}さんのパスワード`;$("gPinL").hidden=$("gBtn").hidden=false;$("gErr").hidden=true;$("gPin").value="";$("gPin").focus()};
+$("gLook").onclick=()=>{lookOnly=true;$("gate").classList.remove("on");render()};
+$("gateForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(gSel==="@admin"){
+    const h=await pinHash("admin",$("gPin").value.trim());
+    if(h!==(admHash()||await pinHash("admin","000"))){$("gErr").textContent="パスワードがちがいます";$("gErr").hidden=false;$("gPin").value="";return}
+    $("gPin").value="";$("gate").classList.remove("on");setAdm(true);toast("管理者で入りました");openSet();return;
+  }
+  if(!gSel||!staff[gSel])return;
+  const h=await pinHash(gSel,$("gPin").value.trim());
+  if(h!==staff[gSel].pin){$("gErr").textContent="パスワードがちがいます";$("gErr").hidden=false;$("gPin").value="";return}
+  $("gPin").value="";$("gate").classList.remove("on");setMe(gSel);toast(`${staff[gSel].name}でログインしました`);
+});
+
+// ---------- settings ----------
+let askFn=null;
+function ask(title,text,fn,ok="消す"){$("askOk").textContent=ok;$("askT").textContent=title;$("askP").textContent=text;askFn=fn;$("askDlg").showModal()}
+$("askOk").onclick=()=>{$("askDlg").close();const f=askFn;askFn=null;f?.()};
+async function patchRecipes(fn){for(const r of recipes.slice()){const p=fn(r);if(p)await api.patchRecipe(r.id,p)}}
+const row=(kind,key,val,canDel=true)=>`<div class="srow"><input type="text" value="${esc(val)}" data-v="${esc(key)}" aria-label="${esc(val)}の名前">${kind==="s"?`<input type="password" class="pin" data-pin="${esc(key)}" inputmode="numeric" placeholder="新パスワード" aria-label="${esc(val)}の新しいパスワード" autocomplete="new-password">`:""}<button type="button" data-ren="${kind}" data-v="${esc(key)}">変える</button>${kind==="s"?`<button type="button" data-reset="${esc(key)}">リセット</button>`:""}${canDel?`<button type="button" data-del="${kind}" data-v="${esc(key)}" aria-label="${esc(val)}を消す">消す</button>`:""}</div>`;
+function renderSet(){
+  $("sTtl").value=cfg.title||DEF.title;$("sSub").value=cfg.sub||DEF.sub;$("sCoal").value=coalMin();
+  $("sLen").innerHTML=[3,4,5,6,7,8].map(n=>`<option value="${n}">${n}桁</option>`).join("");$("sLen").value=pinLen();
+  document.querySelectorAll("#setDlg input.pin,#sAdm").forEach(i=>{i.maxLength=pinLen();i.placeholder=`新パスワード（${pinLen()}桁）`});
+  $("sGen").innerHTML=G().map(g=>row("g",g,g)).join("")||`<span class="note">ジャンルがありません</span>`;
+  fillBr("sBrand","s","ぜんぶのブランド");$("sBrDel").hidden=!brSel.s;
+  $("sFl").innerHTML=flavorList.filter(f=>inBr(f,brSel.s)).sort((a,b)=>a.localeCompare(b,"ja")).map(f=>row("f",f,f)).join("")||`<span class="note">フレーバーがありません</span>`;
+  $("sStaff").innerHTML=staffList().map(([u,s])=>row("s",u,s.name||"")).join("")||`<span class="note">まだ誰も登録していません</span>`;
+}
+function openSet(){if(!admin){toast("設定は管理者だけが開けます");return}renderSet();$("setDlg").showModal()}
+$("sTtlOk").onclick=()=>{const v=$("sTtl").value.trim();if(v)wrap(()=>api.saveCfg({title:v}),"名前を変えました")};
+$("sSubOk").onclick=()=>wrap(()=>api.saveCfg({sub:$("sSub").value.trim()}),"ひとことを変えました");
+$("sCoalOk").onclick=()=>{const v=Math.round(+$("sCoal").value);if(!(v>=5&&v<=90)){toast("5〜90分で入れてください");return}wrap(()=>api.saveCfg({coal:v}),`炭交換の目安を${v}分にしました`)};
+$("sGenAdd").onclick=()=>{const v=$("sGenNew").value.trim();if(!v)return;if(G().includes(v)){toast("もうあります");return}wrap(async()=>{await api.saveCfg({genres:[...G(),v]});$("sGenNew").value=""},`${v}を足しました`)};
+$("sBrDel").onclick=()=>{const b=brSel.s;if(!b)return;const l=flavorList.filter(f=>inBr(f,b));
+  ask(`「${b}」のフレーバー${l.length}個を全部消しますか？`,"一覧から消えます。もう登録したレシピはそのまま残ります。",()=>wrap(async()=>{for(const f of l)await api.delFlavor(f);brSel.s="";renderSet()},"消しました"))};
+$("sLenOk").onclick=()=>{const n=+$("sLen").value;wrap(()=>api.saveCfg({pinLen:n}),`パスワードを${n}桁にしました`).then?.(()=>renderSet())};
+$("sAdmOk").onclick=()=>{const v=$("sAdm").value.trim();if(!v){toast("新しいパスワードを入れてください");return}if(pinBad(v)){toast(pinBad(v));return}
+  wrap(async()=>{await api.saveCfg({adminPin:await pinHash("admin",v)});$("sAdm").value=""},"管理者のパスワードを変えました")};
+$("sStAdd").onclick=()=>{const n=$("sStNew").value.trim(),pin=$("sStPin").value.trim();
+  if(!n||!pin){toast("名前とパスワードを入れてください");return}
+  if(pinBad(pin)){toast(pinBad(pin));return}
+  if(Object.values(staff).some(s=>s.name===n)){toast("その名前はもういます");return}
+  const sid="st"+uid();
+  wrap(async()=>{await api.setStaff(sid,{name:n,pin:await pinHash(sid,pin),order:Object.keys(staff).length+1});$("sStNew").value="";$("sStPin").value=""},`${n}を足しました`)};
+$("sClean").onclick=()=>{const l=orders.filter(o=>o.status==="done");if(!l.length){toast("おわった注文はありません");return}
+  ask(`おわった注文${l.length}件を消しますか？`,"注文の記録が消えます。自己採点やレシピは消えません。元に戻せません。",()=>wrap(async()=>{for(const o of l)await api.delOrder(o.id)},"片付けました"))};
+$("setDlg").addEventListener("click",e=>{
+  const rn=e.target.closest("[data-ren]"),dl=e.target.closest("[data-del]"),rs=e.target.closest("[data-reset]");
+  if(rs){const u=rs.dataset.reset,z="0".repeat(pinLen());
+    ask(`${staff[u]?.name||""}のパスワードをリセットしますか？`,`パスワードが「${z}」に戻ります。本人に伝えて、新しいパスワードに変えてもらってください。`,()=>wrap(async()=>api.setStaff(u,{pin:await pinHash(u,z)}),`${z}に戻しました`),"リセットする");return}
+  if(rn){
+    const k=rn.dataset.ren,old=rn.dataset.v,v=rn.parentElement.querySelector("input").value.trim();
+    if(!v||(k!=="s"&&v===old))return;
+    if(k==="g"){if(G().includes(v)){toast("もうあります");return}
+      wrap(async()=>{await api.saveCfg({genres:G().map(x=>x===old?v:x)});await patchRecipes(r=>(r.genres||[]).includes(old)?{genres:r.genres.map(x=>x===old?v:x)}:null)},"ジャンル名を変えました")}
+    if(k==="f"){if(flavorList.includes(v)){toast("もうあります");return}
+      wrap(async()=>{await api.addFlavor(v,flBrand[old]||"");await api.delFlavor(old);await patchRecipes(r=>names(r).includes(old)?{mix:r.mix.map(m=>m.name===old?{...m,name:v}:m)}:null)},"フレーバー名を変えました")}
+    if(k==="s"){if(Object.entries(staff).some(([u,s])=>u!==old&&s.name===v)){toast("その名前はほかの人が使っています");return}
+      const pin=rn.parentElement.querySelector("[data-pin]").value.trim();
+      if(pin&&pinBad(pin)){toast(pinBad(pin));return}
+      wrap(async()=>{const p={name:v};if(pin)p.pin=await pinHash(old,pin);await api.setStaff(old,p)},pin?"名前とパスワードを保存しました":"スタッフの名前を変えました")}
+  }
+  if(dl){
+    const k=dl.dataset.del,v=dl.dataset.v;
+    if(k==="g")ask(`「${v}」を消しますか？`,"ジャンルの一覧から消えます。レシピについていたこのジャンルも外れます。",()=>wrap(async()=>{await api.saveCfg({genres:G().filter(x=>x!==v)});await patchRecipes(r=>(r.genres||[]).includes(v)?{genres:r.genres.filter(x=>x!==v)}:null)},"消しました"));
+    if(k==="f")ask(`「${v}」を消しますか？`,"フレーバーの一覧から消えます。もう登録したレシピはそのまま残ります。",()=>wrap(()=>api.delFlavor(v),"消しました"));
+    if(k==="s")ask(`「${staff[v]?.name||""}」をスタッフから外しますか？`,"この人はログインできなくなり、自己採点も一覧に出なくなります。",()=>wrap(()=>api.delStaff(v),"外しました"));
+  }
+});
+
+// ---------- start ----------
+// Google Firebase の保存場所（このページを開く人はログイン不要）
+const FB=window.FB_CONFIG||{apiKey:"AIzaSyCQGjpyEZmCsdshiUohJhQ2Yu8M4Mr9Iho",authDomain:"shisha-staff.firebaseapp.com",projectId:"shisha-staff",storageBucket:"shisha-staff.firebasestorage.app",messagingSenderId:"794313511017",appId:"1:794313511017:web:e0db35db953b1b0f3e52f8"};
+function goLocal(){
+  local=true;L.load();try{admMode=localStorage.getItem(ADM_KEY)==="1"}catch{}admin=admMode;try{me=localStorage.getItem(ME_KEY)}catch{}if(!staff[me])me=null;render();
+  $("status").textContent="お店の共有につながっていません。いまは、この端末の中だけに保存されます。";
+  if(!myName())showGate();
+}
+setView();
+const timer=setTimeout(()=>{if(!db)goLocal();else $("status").textContent="お店のデータにまだつながりません。少し待ってください。"},10000);
+(async()=>{
+  try{
+    if(!FB.projectId||!window.firebase)throw 0;
+    firebase.initializeApp(FB);db=firebase.firestore();
+  }catch{db=null}
+  if(!db){clearTimeout(timer);goLocal();return}
+  try{admMode=localStorage.getItem(ADM_KEY)==="1"}catch{}
+  admin=admMode;
+  try{me=localStorage.getItem(ME_KEY)}catch{}
+  const rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  const fail=()=>{$("status").textContent="読み込みに失敗しました。ページを開き直してください。"};
+  let first=true;
+  db.doc("config/main").onSnapshot(s=>{cfg=s.exists?{...DEF,...s.data()}:{...DEF};render()},()=>{});
+  db.collection("recipes").onSnapshot(s=>{recipes=rows(s);render()},fail);
+  db.collection("flavors").onSnapshot(s=>{const l=rows(s).filter(r=>r.name);flavorList=l.map(r=>r.name);flBrand={};l.forEach(r=>{if(r.brand)flBrand[r.name]=r.brand});render()},fail);
+  db.collection("orders").onSnapshot(s=>{orders=rows(s);render()},fail);
+  db.collection("staff").onSnapshot(s=>{
+    staff={};s.docs.forEach(d=>staff[d.id]=d.data());
+    for(const u of Object.keys(staff))if(!subs[u])
+      subs[u]=db.collection("points/"+u+"/items").onSnapshot(x=>{scores[u]=rows(x).map(r=>({...r,score:+r.score||0}));render()},()=>{});
+    render();
+    if(me&&!staff[me]&&!s.metadata.fromCache)setMe(null);
+    if(!s.metadata.fromCache&&first){first=false;clearTimeout(timer);
+      $("status").textContent="お店のみんなで同じデータを見ています。";
+      if(!me&&!lookOnly)showGate();}
+  },fail);
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
