@@ -362,7 +362,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
       <select id="rBrand" class="bsel" aria-label="ブランドで絞る"></select>
       <div class="chips" id="flavors"></div>
       <form class="addfl" id="flForm">
-        <input type="text" id="flBr" list="brList" placeholder="ブランド（なくてもいい）" aria-label="ブランド" style="flex:0 0 9em"><input type="text" id="flNew" placeholder="フレーバーを追加（例：ダブルアップル）" aria-label="フレーバーを追加"><datalist id="brList"></datalist>
+        <input type="text" id="flBr" list="brList" placeholder="メーカー（なくてもいい）" aria-label="ブランド" style="flex:0 0 9em"><input type="text" id="flNew" placeholder="フレーバーを追加（例：ダブルアップル）" aria-label="フレーバーを追加"><datalist id="brList"></datalist>
         <button class="btn">追加</button>
       </form>
     </section>
@@ -810,7 +810,7 @@ $("flForm").addEventListener("submit",e=>{
   e.preventDefault();
   if(!can()){toast("スタッフログインが必要です");return}
   const br=$("flBr").value.trim();
-  const ns=splitFl($("flNew").value).map(n=>br?`${n}（${br}）`:n).filter(n=>!flavorList.includes(n));
+  const ab=br?((br.match(/（([^（）]+)）$/)||[0,br])[1]):"";const ns=splitFl($("flNew").value).map(n=>ab&&!n.endsWith(`（${ab}）`)?`${n}（${ab}）`:n).filter(n=>!flavorList.includes(n));
   if(!ns.length){toast($("flNew").value.trim()?"もう入っています":"フレーバー名を入れてください");return}
   wrap(async()=>{for(const n of ns)await api.addFlavor(n,br);$("flNew").value=""},`${ns.join("、")}を追加しました`);
 });
