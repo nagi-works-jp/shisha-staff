@@ -540,7 +540,7 @@ let flBrand={},brSel={r:"",a:"",s:""};
 const NB="（ブランドなし）";
 const brands=()=>[...new Set(flavorList.map(f=>flBrand[f]||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||a.localeCompare(b,"ja"));
 const inBr=(f,b)=>!b||(b===NB?!flBrand[f]:flBrand[f]===b);
-function fillBr(id,k,allLabel){const el=$(id),l=brands();if(brSel[k]&&brSel[k]!==NB&&!l.includes(brSel[k]))brSel[k]="";el.innerHTML=`<option value="">${allLabel}</option>`+l.map(b=>`<option value="${esc(b||NB)}">${esc(b||NB)}（${flavorList.filter(f=>(flBrand[f]||"")===b).length}）</option>`).join("");el.value=brSel[k]}
+function fillBr(id,k,allLabel){const el=$(id),l=brands();if(brSel[k]&&brSel[k]!==NB&&!l.includes(brSel[k]))brSel[k]="";el.innerHTML=`<option value="">${allLabel}</option>`+l.map(b=>`<option value="${esc(b||NB)}">${esc(b||NB)}・${flavorList.filter(f=>(flBrand[f]||"")===b).length}種類</option>`).join("");el.value=brSel[k]}
 let recipes=[],flavorList=[],staff={},scores={},orders=[],db=null,user=null,me=null,owner=false,admin=false,canWrite=true,lookOnly=false,local=false;
 const subs={};
 const sel={genres:new Set(),flavors:new Set(),q:""};
@@ -712,7 +712,7 @@ const resetPts=el=>[...el.children].forEach(x=>x.setAttribute("aria-pressed","fa
 const formFl=()=>[...new Set([...aPick,...splitFl($("aFl").value)])];
 function even(){const l=formFl();const base=Math.floor(100/(l.length||1));aPct={};l.forEach((f,i)=>aPct[f]=i===l.length-1?100-base*(l.length-1):base)}
 function renderForm(){
-  fillBr("aBrand","a","ぜんぶのブランド");const q=$("aFlQ").value.trim();
+  fillBr("aBrand","a","ぜんぶのメーカー");const q=$("aFlQ").value.trim();
   const fls=[...new Set([...flavorList,...recipes.flatMap(names)])].filter(f=>aPick.includes(f)||(inBr(f,brSel.a)&&(!q||f.includes(q)))).sort((a,b)=>(aPick.includes(b)-aPick.includes(a))||a.localeCompare(b,"ja"));
   $("aFlPick").innerHTML=fls.map(f=>`<button type="button" class="chip" data-p="${esc(f)}" aria-pressed="${aPick.includes(f)}">${esc(f)}</button>`).join("");
   $("aGen").innerHTML=G().map(g=>`<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${aGen.has(g)}">${esc(g)}</button>`).join("");
@@ -881,7 +881,7 @@ function renderSet(){
   $("sLen").innerHTML=[3,4,5,6,7,8].map(n=>`<option value="${n}">${n}桁</option>`).join("");$("sLen").value=pinLen();
   document.querySelectorAll("#setDlg input.pin,#sAdm").forEach(i=>{i.maxLength=pinLen();i.placeholder=`新パスワード（${pinLen()}桁）`});
   $("sGen").innerHTML=G().map(g=>row("g",g,g)).join("")||`<span class="note">ジャンルがありません</span>`;
-  fillBr("sBrand","s","ぜんぶのブランド");$("sBrDel").hidden=!brSel.s;
+  fillBr("sBrand","s","ぜんぶのメーカー");$("sBrDel").hidden=!brSel.s;
   $("sFl").innerHTML=flavorList.filter(f=>inBr(f,brSel.s)).sort((a,b)=>a.localeCompare(b,"ja")).map(f=>row("f",f,f)).join("")||`<span class="note">フレーバーがありません</span>`;
   $("sStaff").innerHTML=staffList().map(([u,s])=>row("s",u,s.name||"")).join("")||`<span class="note">まだ誰も登録していません</span>`;
 }
