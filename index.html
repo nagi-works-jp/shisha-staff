@@ -435,7 +435,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
   </div>
 
   <div class="theme"><label for="thSel" style="display:inline;font-size:14px">見た目を選ぶ</label>
-    <select id="thSel"><option value="bar">黒と金色（バー風）</option><option value="marble">白い大理石と金色</option><option value="neon">紫のネオンと煙</option></select></div>
+    <select id="thSel"><option value="neon">紫のネオンと煙</option><option value="bar">黒と金色（バー風）</option><option value="marble">白い大理石と金色</option></select></div>
   <p class="note" id="status">読み込み中…</p>
 </main>
 
@@ -557,8 +557,8 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 const DEF={title:"スタッフ帳",sub:"注文・レシピ・自己採点を、お店のみんなで",coal:20,genres:["甘い","あっさり","さっぱり","フルーティー","ミント・スースー","濃い","スパイス","フローラル","デザート系"]};
 const COLS={bar:["#C9A46A","#8E9B7A","#A8706A","#6F8591","#B58A5C","#7E7468","#9C8FB0","#6E8F86"],marble:["#B08D57","#8FA393","#C4907F","#8E9CB2","#D7B97F","#A89B8A","#B5A3C6","#7FA39B"]};
 COLS.neon=["#C77DFF","#6FE3FF","#FF4FD8","#B6D97A","#E8C77B","#7F8CFF","#C9C3D9","#FF9B6A"];let COL=COLS.bar;
-function setTheme(t,re){t=COLS[t]?t:"bar";document.getElementById("thBar").media=t==="bar"||t==="neon"?"all":"not all";document.getElementById("thNeon").media=t==="neon"?"all":"not all";document.getElementById("thMarble").media=t==="marble"?"all":"not all";COL=COLS[t];document.querySelectorAll(".logoImg").forEach(i=>i.src=t==="marble"?"logo.png":"logo-dark.png");try{localStorage.setItem("shishaStaffTheme",t)}catch(e){}const sel=document.getElementById("thSel");if(sel)sel.value=t;if(re&&typeof render==="function")render()}
-setTheme((()=>{try{return localStorage.getItem("shishaStaffTheme")}catch(e){return null}})()||"bar");
+function setTheme(t,re){t=COLS[t]?t:"bar";document.getElementById("thBar").media=t==="bar"||t==="neon"?"all":"not all";document.getElementById("thNeon").media=t==="neon"?"all":"not all";document.getElementById("thMarble").media=t==="marble"?"all":"not all";COL=COLS[t];document.querySelectorAll(".logoImg").forEach(i=>i.src=t==="marble"?"logo.png":"logo-dark.png");try{localStorage.setItem("shishaStaffTheme2",t)}catch(e){}const sel=document.getElementById("thSel");if(sel)sel.value=t;if(re&&typeof render==="function")render()}
+setTheme((()=>{try{return localStorage.getItem("shishaStaffTheme2")}catch(e){return null}})()||"neon");
 document.getElementById("thSel").addEventListener("change",e=>setTheme(e.target.value,true));
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
