@@ -140,10 +140,10 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 
 .brand{display:flex;align-items:center;gap:14px}
-.brand img{width:54px;height:54px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--brass)}
+.brand img{width:54px;height:54px;border-radius:50%;flex:none;box-shadow:0 0 0 1px #6b4a8a}
 .kicker{font:500 11px var(--num);letter-spacing:.3em;color:var(--brass)}
 #gate .box{text-align:left}
-#gate .glogo{width:112px;height:112px;border-radius:50%;box-shadow:0 0 0 1px var(--brass),0 0 0 6px var(--bg),0 0 0 7px var(--line)}
+#gate .glogo{width:132px;height:132px;border-radius:50%;box-shadow:0 0 0 1px #6b4a8a,0 0 28px #9b5cd055}
 #gate h2::before{content:"BAR neon  STAFF"}
 .theme{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:28px 0 10px;font-size:14px;color:var(--sub)}
 .theme select{width:auto;min-width:12em}
@@ -304,7 +304,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 <body>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
   <form class="box" id="gateForm">
-    <img class="glogo" src="logo.png" alt="BAR neon">
+    <img class="glogo logoImg" src="logo-dark.png" alt="BAR neon">
     <h2 id="gateT">スタッフログイン</h2>
     <p id="gateMsg">自分の名前を選んで、パスワードを入れてください。</p>
     <div class="gnames" id="gNames"></div>
@@ -321,7 +321,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 <header>
   <div class="wrap">
     <div class="who" id="who"></div>
-    <div class="brand"><img src="logo.png" alt="BAR neon"><div><div class="kicker">BAR neon</div><h1 id="ttl">スタッフ帳</h1><p id="sub">注文・レシピ・自己採点を、お店のみんなで</p></div></div>
+    <div class="brand"><img class="logoImg" src="logo-dark.png" alt="BAR neon"><div><div class="kicker">BAR neon</div><h1 id="ttl">スタッフ帳</h1><p id="sub">注文・レシピ・自己採点を、お店のみんなで</p></div></div>
     <nav aria-label="画面">
       <a href="#orders" data-v="orders">注文<span id="nOrd" hidden></span></a>
       <a href="#recipes" data-v="recipes">レシピ</a>
@@ -497,7 +497,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 const DEF={title:"スタッフ帳",sub:"注文・レシピ・自己採点を、お店のみんなで",coal:20,genres:["甘い","あっさり","さっぱり","フルーティー","ミント・スースー","濃い","スパイス","フローラル","デザート系"]};
 const COLS={bar:["#C9A46A","#8E9B7A","#A8706A","#6F8591","#B58A5C","#7E7468","#9C8FB0","#6E8F86"],marble:["#B08D57","#8FA393","#C4907F","#8E9CB2","#D7B97F","#A89B8A","#B5A3C6","#7FA39B"]};
 let COL=COLS.bar;
-function setTheme(t,re){t=COLS[t]?t:"bar";document.getElementById("thBar").media=t==="bar"?"all":"not all";document.getElementById("thMarble").media=t==="marble"?"all":"not all";COL=COLS[t];try{localStorage.setItem("shishaStaffTheme",t)}catch(e){}const sel=document.getElementById("thSel");if(sel)sel.value=t;if(re&&typeof render==="function")render()}
+function setTheme(t,re){t=COLS[t]?t:"bar";document.getElementById("thBar").media=t==="bar"?"all":"not all";document.getElementById("thMarble").media=t==="marble"?"all":"not all";COL=COLS[t];document.querySelectorAll(".logoImg").forEach(i=>i.src=t==="marble"?"logo.png":"logo-dark.png");try{localStorage.setItem("shishaStaffTheme",t)}catch(e){}const sel=document.getElementById("thSel");if(sel)sel.value=t;if(re&&typeof render==="function")render()}
 setTheme((()=>{try{return localStorage.getItem("shishaStaffTheme")}catch(e){return null}})()||"bar");
 document.getElementById("thSel").addEventListener("change",e=>setTheme(e.target.value,true));
 const $=i=>document.getElementById(i);
