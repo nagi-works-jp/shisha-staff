@@ -466,8 +466,11 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
     <h4>味のジャンル</h4>
     <div class="slist" id="sGen"></div>
     <div class="srow"><input type="text" id="sGenNew" placeholder="ジャンルを足す（例：ナッツ系）" aria-label="ジャンルを足す"><button type="button" id="sGenAdd">追加</button></div>
-    <h4>フレーバー</h4>
-    <div class="srow"><select id="sBrand" class="bsel" aria-label="ブランドで絞る"></select><button type="button" id="sBrDel">このブランドを全部消す</button></div>
+    <h4>メーカーとフレーバー</h4>
+    <p class="note" style="margin:0">メーカーを選ぶと、名前を直したり全部消したりできます。名前は「メーカー名（略語）」の形がおすすめです（例：アルファーヘル（AF））。フレーバー名は下の一覧で直せます。</p>
+    <div class="srow"><select id="sBrand" class="bsel" aria-label="メーカーで絞る"></select></div>
+    <div class="srow" id="sBrEdit" hidden><input type="text" id="sBrName" aria-label="メーカーの新しい名前" placeholder="メーカー名（略語）"><button type="button" id="sBrRen">名前を変える</button></div>
+    <div class="srow"><button type="button" id="sBrDel">このメーカーを全部消す</button></div>
     <div class="slist" id="sFl" style="max-height:50vh;overflow:auto"></div>
     <h4>スタッフ（名前・パスワード）</h4>
     <p class="note" style="margin:0">パスワードは、変える時だけ入れてください。空のままなら今のまま。忘れた人は「リセット」を押すと、全部0（例：000）に戻ります。</p>
@@ -775,6 +778,10 @@ const L={
 const loc=fn=>{fn();L.save();render()};
 const api={
   async addFlavor(n,b=""){if(flavorList.includes(n))return;if(local)return loc(()=>{flavorList.push(n);if(b)flBrand[n]=b});await db.doc("flsets/"+flId(b||"-")).set({brand:b||"",names:firebase.firestore.FieldValue.arrayUnion(n),at:Date.now()},{merge:true})},
+  async renameBrand(ob,nb,map){const pairs=flavorList.filter(f=>flBrand[f]===ob).map(f=>[f,map(f)]);
+    if(local)return loc(()=>{for(const[o,n]of pairs){flavorList=flavorList.map(x=>x===o?n:x);delete flBrand[o];flBrand[n]=nb}});
+    await db.doc("flsets/"+flId(nb)).set({brand:nb,names:firebase.firestore.FieldValue.arrayUnion(...pairs.map(p=>p[1])),at:Date.now()},{merge:true});
+    if(flId(nb)!==flId(ob))await db.doc("flsets/"+flId(ob)).delete();return pairs},
   async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n]});await db.doc("flsets/"+flId(flBrand[n]||"-")).set({names:firebase.firestore.FieldValue.arrayRemove(n)},{merge:true})},
   async addRecipe(o){if(local)return loc(()=>recipes.push(o));await db.doc("recipes/"+o.id).set(o)},
   async patchRecipe(id,p){if(local)return loc(()=>Object.assign(recipes.find(r=>r.id===id),p));await db.doc("recipes/"+id).update(p)},
@@ -881,7 +888,7 @@ function renderSet(){
   $("sLen").innerHTML=[3,4,5,6,7,8].map(n=>`<option value="${n}">${n}桁</option>`).join("");$("sLen").value=pinLen();
   document.querySelectorAll("#setDlg input.pin,#sAdm").forEach(i=>{i.maxLength=pinLen();i.placeholder=`新パスワード（${pinLen()}桁）`});
   $("sGen").innerHTML=G().map(g=>row("g",g,g)).join("")||`<span class="note">ジャンルがありません</span>`;
-  fillBr("sBrand","s","ぜんぶのメーカー");$("sBrDel").hidden=!brSel.s;
+  fillBr("sBrand","s","ぜんぶのメーカー");$("sBrDel").hidden=!brSel.s;$("sBrEdit").hidden=!brSel.s||brSel.s===NB;if(brSel.s&&brSel.s!==NB&&$("sBrName").dataset.for!==brSel.s){$("sBrName").value=brSel.s;$("sBrName").dataset.for=brSel.s}
   $("sFl").innerHTML=flavorList.filter(f=>inBr(f,brSel.s)).sort((a,b)=>a.localeCompare(b,"ja")).map(f=>row("f",f,f)).join("")||`<span class="note">フレーバーがありません</span>`;
   $("sStaff").innerHTML=staffList().map(([u,s])=>row("s",u,s.name||"")).join("")||`<span class="note">まだ誰も登録していません</span>`;
 }
@@ -890,6 +897,12 @@ $("sTtlOk").onclick=()=>{const v=$("sTtl").value.trim();if(v)wrap(()=>api.saveCf
 $("sSubOk").onclick=()=>wrap(()=>api.saveCfg({sub:$("sSub").value.trim()}),"ひとことを変えました");
 $("sCoalOk").onclick=()=>{const v=Math.round(+$("sCoal").value);if(!(v>=5&&v<=90)){toast("5〜90分で入れてください");return}wrap(()=>api.saveCfg({coal:v}),`炭交換の目安を${v}分にしました`)};
 $("sGenAdd").onclick=()=>{const v=$("sGenNew").value.trim();if(!v)return;if(G().includes(v)){toast("もうあります");return}wrap(async()=>{await api.saveCfg({genres:[...G(),v]});$("sGenNew").value=""},`${v}を足しました`)};
+$("sBrRen").onclick=()=>{const ob=brSel.s,nb=$("sBrName").value.trim();if(!ob||ob===NB||!nb||nb===ob)return;
+  if(brands().includes(nb)){toast("そのメーカー名はもうあります");return}
+  const ab=x=>(x.match(/（([^（）]+)）$/)||[0,x])[1],oa=ab(ob),na=ab(nb);
+  const map=f=>f.endsWith(`（${oa}）`)?f.slice(0,-(oa.length+2))+`（${na}）`:f;
+  ask(`「${ob}」を「${nb}」に変えますか？`,`フレーバー名の後ろの（${oa}）も（${na}）に変わります。登録したレシピの名前も一緒に直します。`,()=>wrap(async()=>{const pairs=await api.renameBrand(ob,nb,map);const m=Object.fromEntries(pairs||[]);
+    await patchRecipes(r=>names(r).some(n=>m[n]&&m[n]!==n)?{mix:r.mix.map(x=>m[x.name]?{...x,name:m[x.name]}:x)}:null);brSel.s=nb;$("sBrName").dataset.for="";renderSet()},"メーカー名を変えました"),"変える")};
 $("sBrDel").onclick=()=>{const b=brSel.s;if(!b)return;const l=flavorList.filter(f=>inBr(f,b));
   ask(`「${b}」のフレーバー${l.length}個を全部消しますか？`,"一覧から消えます。もう登録したレシピはそのまま残ります。",()=>wrap(async()=>{for(const f of l)await api.delFlavor(f);brSel.s="";renderSet()},"消しました"))};
 $("sLenOk").onclick=()=>{const n=+$("sLen").value;wrap(()=>api.saveCfg({pinLen:n}),`パスワードを${n}桁にしました`).then?.(()=>renderSet())};
