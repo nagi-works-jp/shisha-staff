@@ -204,6 +204,28 @@ dialog{background:rgba(20,11,34,.92);backdrop-filter:blur(20px);border-radius:24
 .toast{border-radius:999px;background:var(--grad);color:#14061f}
 @media(prefers-reduced-transparency:reduce){.card,.ord,nav{backdrop-filter:none;background:#1a0f2c}}
 </style>
+<style id="thCommon">
+.av{--s:40px;width:var(--s);height:var(--s);flex:none;border-radius:50%;display:inline-grid;place-items:center;overflow:hidden;background:var(--card);border:1px solid var(--line);font-size:calc(var(--s)*.55);line-height:1;font-weight:700;color:var(--ink);vertical-align:middle;letter-spacing:0}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.gnames button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 6px}
+.who .meav{padding:0!important;border:0!important;background:none!important;min-height:0!important;box-shadow:none!important}
+.srow .icb{padding:0 6px!important}
+.icgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:10px;max-height:46vh;overflow:auto;padding:4px}
+.icgrid button{aspect-ratio:1;border-radius:50%;border:2px solid var(--line);background:var(--card);padding:0;overflow:hidden;font-size:30px;color:var(--ink)}
+.icgrid button[aria-pressed=true]{border-color:var(--brass);box-shadow:0 0 0 3px var(--brass)}
+.icgrid button:disabled{opacity:.25}
+.icgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.icfile{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:999px;border:1px dashed var(--line);cursor:pointer;font-weight:700}
+.aibox{display:grid;gap:10px;border:1px solid var(--line);border-radius:16px;padding:12px}
+.aibox>b{font-size:16px}
+.aisug{display:grid;gap:10px}
+.aisug button{display:grid;gap:5px;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:12px;font:inherit}
+.aisug button[aria-pressed=true]{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.aisug .nm{font-weight:800;font-size:17px;color:var(--brass)}
+.aisug .ds{font-size:14px;line-height:1.5}
+.aisug .fl{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
+.rtitle{font-weight:800;color:var(--brass);font-size:16px}
+</style>
 <style id="thMarble" media="not all">
 :root{color-scheme:light;
 --bg:#F6F1E9;--card:#FFFDF9;--line:#E6DCCB;--ink:#2E2820;--sub:#8C7F6C;
@@ -491,7 +513,14 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
     <label>卓番号
       <input type="text" id="oTable" placeholder="例：3" maxlength="10" required>
     </label>
-    <label>レシピ
+    <div class="aibox">
+      <b>🤖 AIのおすすめ</b>
+      <span class="note">お客さんの好みを選ぶと、合う組み合わせが4つ出ます。1つ押して選んでから「受付に入れる」を押してください。</span>
+      <div class="chips" id="oTaste"></div>
+      <div class="aisug" id="oAi"></div>
+      <button type="button" class="btn ghost sm" id="oAiMore">ほかの4つを見る</button>
+    </div>
+    <label>または登録したレシピから
       <select id="oRecipe"></select>
     </label>
     <label>メモ（好み・レシピにない時の配合など）
@@ -502,6 +531,21 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
       <button class="btn">受付に入れる</button>
     </div>
   </form>
+</dialog>
+
+<!-- アイコン -->
+<dialog id="icDlg">
+  <div class="dlg">
+    <h3 id="icT">アイコンを選ぶ</h3>
+    <p class="note">ほかの人が使っているアイコンは選べません（薄くなっています）。</p>
+    <div class="icgrid" id="icGrid"></div>
+    <label class="icfile">📷 自分の写真を使う<input type="file" id="icFile" accept="image/*" hidden></label>
+    <div class="acts">
+      <button type="button" class="btn ghost" data-close>やめる</button>
+      <button type="button" class="btn ghost" id="icNone">なしにする</button>
+      <button type="button" class="btn" id="icOk">これにする</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- 設定 -->
@@ -608,7 +652,14 @@ let aPt=0,rPt=0,aGen=new Set(),aPick=[],aPct={},openId=null,view="orders";
 
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),1900)}
 const myName=()=>me&&staff[me]?.name;
-const nameOf=id=>staff[id]?.name||"名前なし";
+const nameOf=id=>id==="ai"?"AI":staff[id]?.name||"名前なし";
+const rName=r=>r.title||names(r).join(" × ");
+let ICON_FILES=[],AIMIX=[];
+fetch("icons/list.json?"+Date.now()).then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)){ICON_FILES=l;render()}}).catch(()=>{});
+fetch("aimix.json?"+Date.now()).then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)){AIMIX=l;if($("ordDlg").open)renderAi()}}).catch(()=>{});
+const EMOJI=["🦊","🐺","🐱","🐼","🐯","🦉","🐸","🐙","🦄","🐲","🌙","🔥","💎","🎧","🍑","🍋","🍇","🌵","👾","🎲"];
+const isImg=ic=>/^(data:image\/|icons\/)/.test(ic||"");
+function avatar(u,s=40){if(u==="ai")return `<span class="av" style="--s:${s}px" aria-hidden="true">🤖</span>`;const st=staff[u]||{},ic=st.icon||"";return `<span class="av" style="--s:${s}px" aria-hidden="true">${isImg(ic)?`<img src="${esc(ic)}" alt="">`:ic?esc(ic):esc((st.name||"?").slice(0,1))}</span>`}
 const allScores=()=>Object.entries(scores).flatMap(([u,l])=>l.map(r=>({...r,by:u})));
 const can=()=>!!myName()&&(canWrite||local);
 
@@ -634,7 +685,7 @@ addEventListener("hashchange",setView);
 function renderWho(){
   const n=myName();
   const set=admin?`<button id="setBtn">設定</button>${admMode?`<button id="admOut">管理者をやめる</button>`:""}`:"";
-  $("who").innerHTML=(n?`<span>ログイン中：<b>${esc(n)}</b></span><button id="logout">ログアウト</button>`
+  $("who").innerHTML=(n?`<button class="meav" data-icon="${esc(me)}" aria-label="自分のアイコンを変える">${avatar(me,34)}</button><span>ログイン中：<b>${esc(n)}</b></span><button id="logout">ログアウト</button>`
     :`<span>${local?"この端末だけのお試しモード・":""}ログインしていません</span><button id="login">スタッフログイン</button>`)+set;
   $("addBtn").disabled=!can();$("ordBtn").disabled=!can();$("rBtn").disabled=!can();
   $("rT").textContent=can()?`${n}が作ったら何点？（自己採点）`:"点数を入れるにはスタッフログインが必要です";
@@ -655,8 +706,8 @@ function render(){
 // ---------- orders ----------
 function ordCard(o){
   const r=recipes.find(x=>x.id===o.recipeId);
-  const mixHtml=r?`<div class="fl">${mixText(r.mix)}</div>${mixBar(r.mix)}${r.grams?`<span class="note">葉 ${esc(r.grams)}g</span>`:""}`:`<div class="note">レシピなし</div>`;
-  const who=o.maker?`担当：${esc(nameOf(o.maker))}`:`受けた人：${esc(nameOf(o.by))}`;
+  const mixHtml=r?`${r.title?`<div class="rtitle">${esc(r.title)}</div>`:""}<div class="fl">${mixText(r.mix)}</div>${mixBar(r.mix)}${r.grams?`<span class="note">葉 ${esc(r.grams)}g</span>`:""}`:`<div class="note">レシピなし</div>`;
+  const who=o.maker?`担当：${avatar(o.maker,22)} ${esc(nameOf(o.maker))}`:`受けた人：${avatar(o.by,22)} ${esc(nameOf(o.by))}`;
   let btns="",time="";
   if(o.status==="new"){time=`受付から <b data-t="${o.at}">${mins(o.at)}</b>分`;btns=`<button class="btn sm" data-go="making" data-id="${esc(o.id)}">自分が作る</button><button class="btn ghost sm danger" data-cancel="${esc(o.id)}">取り消し</button>`}
   if(o.status==="making"){time=`作り始めて <b data-t="${o.makeAt||o.at}">${mins(o.makeAt||o.at)}</b>分`;btns=`<button class="btn sm" data-go="served" data-id="${esc(o.id)}">出した</button>`}
@@ -684,7 +735,7 @@ function renderOrders(){
   }
   const done=orders.filter(o=>o.status==="done"&&(o.doneAt||0)>=today0()).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   $("c-done").textContent=done.length;
-  $("o-done").innerHTML=done.map(o=>{const r=recipes.find(x=>x.id===o.recipeId);return `<div class="card"><div class="row"><b>${esc(o.table)}番</b><span class="note">${esc(new Date(o.doneAt).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}))} おわり</span></div><div class="note">${r?esc(names(r).join(" × ")):"レシピなし"}${o.maker?"　担当："+esc(nameOf(o.maker)):""}</div></div>`}).join("")||`<span class="note">まだありません</span>`;
+  $("o-done").innerHTML=done.map(o=>{const r=recipes.find(x=>x.id===o.recipeId);return `<div class="card"><div class="row"><b>${esc(o.table)}番</b><span class="note">${esc(new Date(o.doneAt).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"}))} おわり</span></div><div class="note">${r?esc(rName(r)):"レシピなし"}${o.maker?"　担当："+esc(nameOf(o.maker)):""}</div></div>`}).join("")||`<span class="note">まだありません</span>`;
 }
 function tick(){ // update minutes in place, no rebuild
   if(view!=="orders")return;let flip=false;
@@ -715,6 +766,7 @@ function renderRecipes(){
   const hit=f=>sel.flavors.has(f)||(q&&f.includes(q));
   $("list").innerHTML=shown.length?shown.map(({r,s})=>`
     <button class="card" data-id="${esc(r.id)}">
+      ${r.title?`<div class="rtitle">${r.by==="ai"?"🤖 ":""}${esc(r.title)}</div>`:""}
       <div class="row"><div class="fl">${mixText(r.mix,hit)}</div><div class="score"><b>${f1(s.avg)}</b><small>総合・${s.rs.length}回</small></div></div>
       ${mixBar(r.mix)}
       <div class="tags">${esc((r.genres||[]).join("・"))}${r.grams?`　葉 ${esc(r.grams)}g`:""}</div>
@@ -727,7 +779,8 @@ function renderDet(){
   const s=stats(r.id);
   $("delBtn").hidden=!(admin||(r.by&&r.by===me));
   $("det").innerHTML=`
-    <h3>${esc(names(r).join(" × "))}</h3>
+    <h3>${r.title?esc(r.title)+`<br><small style="font-size:14px;font-weight:500">${esc(names(r).join(" × "))}</small>`:esc(names(r).join(" × "))}</h3>
+    ${r.by==="ai"?`<p class="note">🤖 AIが考えた組み合わせです。作ったら必ず点数をつけてください。3回以上採点されて平均5点より低いと、おすすめに出なくなります。</p>`:""}
     <div class="tags">${esc((r.genres||[]).join("・"))}${r.by?`　／ 考えた人：${esc(nameOf(r.by))}`:""}</div>
     <div><div class="ratio">${(r.mix||[]).map((m,i)=>`<div class="rrow"><span><i style="background:${COL[i%COL.length]}"></i>${esc(m.name)}</span><b style="text-align:right">${esc(m.pct)}%${r.grams?`（${f1(r.grams*m.pct/100)}g）`:""}</b></div>`).join("")}</div>${mixBar(r.mix)}${r.grams?`<p class="note">葉の量 ${esc(r.grams)}g</p>`:""}</div>
     <div class="score" style="text-align:left"><b>${f1(s.avg)}</b><small>総合点（${s.rs.length}回の自己採点の平均）</small></div>
@@ -757,9 +810,9 @@ function renderStaff(){
   rows.sort((a,b)=>dir*(k==="name"?a.name.localeCompare(b.name,"ja"):val(b)-val(a))||a.name.localeCompare(b.name,"ja"));
   $("stSort").innerHTML=ST_SORT.map(([key,l])=>`<button class="chip" data-st="${key}" aria-pressed="${key===k}">${l}${key===k?(stSort.rev?" ↑":" ↓"):""}</button>`).join("");
   $("stat").innerHTML=rows.length?rows.map(x=>`<div class="card">
-    <div class="row"><b style="font-size:20px">${esc(x.name)}</b><div class="score"><span class="big">${f1(x.avg)}</span><br><small>自己採点の平均</small></div></div>
+    <div class="row"><span style="display:flex;align-items:center;gap:10px">${avatar(x.u,48)}<b style="font-size:20px">${esc(x.name)}</b></span><div class="score"><span class="big">${f1(x.avg)}</span><br><small>自己採点の平均</small></div></div>
     <div class="note">自己採点 ${x.n}回 ・ 注文で作った ${x.made}回 ・ 考えたレシピ ${x.own}個</div>
-    ${x.best.length?`<div><b style="font-size:14px">得意なレシピ</b>${x.best.map(b=>`<div class="bar" style="grid-template-columns:minmax(0,1fr) 4.5em"><span>${esc(names(b.r).join(" × "))}</span><span>${f1(b.a)}点</span></div>`).join("")}</div>`:""}
+    ${x.best.length?`<div><b style="font-size:14px">得意なレシピ</b>${x.best.map(b=>`<div class="bar" style="grid-template-columns:minmax(0,1fr) 4.5em"><span>${esc(rName(b.r))}</span><span>${f1(b.a)}点</span></div>`).join("")}</div>`:""}
   </div>`).join(""):`<div class="empty">まだスタッフが登録されていません</div>`;
 }
 
@@ -808,6 +861,7 @@ document.addEventListener("click",e=>{
   if(t.closest("#login")){lookOnly=false;showGate();return}
   if(t.closest("#logout")){setMe(null);toast("ログアウトしました");showGate();return}
   if(t.closest("#setBtn")){openSet();return}
+  const ic=t.closest("[data-icon]");if(ic){const u=ic.dataset.icon;if(!(admin||(u===me&&can()))){toast("自分のアイコンだけ変えられます");return}openIcon(u);return}
   if(t.closest("#admOut")){setAdm(false);toast("管理者をやめました");return}
   const c=t.closest("button.card");if(c){openDet(c.dataset.id);return}
   const rt=t.closest("[data-rate]");if(rt){openDet(rt.dataset.rate);return}
@@ -822,10 +876,41 @@ $("addBtn").onclick=()=>{if(!myName()){showGate();return}renderForm();$("addDlg"
 $("ordBtn").onclick=()=>{
   if(!myName()){showGate();return}
   const l=recipes.map(r=>({r,s:stats(r.id)})).sort((a,b)=>(b.s.avg??-1)-(a.s.avg??-1));
-  $("oRecipe").innerHTML=`<option value="">レシピなし（メモに書く）</option>`+l.map(({r,s})=>`<option value="${esc(r.id)}">${esc(names(r).join(" × "))}${s.avg!=null?`（${f1(s.avg)}点）`:""}</option>`).join("");
+  oTaste="おまかせ";oAiPick=null;oAiSeed=0;renderAi();
+  $("oRecipe").innerHTML=`<option value="">レシピなし（メモに書く）</option>`+l.map(({r,s})=>`<option value="${esc(r.id)}">${esc(rName(r))}${s.avg!=null?`（${f1(s.avg)}点）`:""}</option>`).join("");
   $("ordDlg").showModal();
 };
 $("detDlg").addEventListener("close",()=>openId=null);
+
+// ---------- AIのおすすめ ----------
+const TASTES=["おまかせ","甘い","さっぱり","フルーツ","ミント・ひんやり","お茶・花","デザート","変わり種"];
+let oTaste="おまかせ",oAiPick=null,oAiSeed=0;
+const aiRid=m=>"ai-"+m.id;
+function aiPool(){return AIMIX.filter(m=>(m.mix||[]).every(x=>flavorList.includes(x.name))).filter(m=>oTaste==="おまかせ"||(m.tags||[]).includes(oTaste)).filter(m=>{const s=stats(aiRid(m));return !(s.rs.length>=3&&s.avg<5)})}
+function renderAi(){
+  $("oTaste").innerHTML=TASTES.map(t=>`<button type="button" class="chip" data-taste="${t}" aria-pressed="${t===oTaste}">${t}</button>`).join("");
+  const pool=aiPool(),rnd=m=>{let h=(oAiSeed+1)*9973;for(const c of m.id)h=(h*31+c.charCodeAt(0))|0;h^=h>>>13;h=Math.imul(h,1597334677);return ((h>>>0)%1000)/1000};
+  const rk=pool.map(m=>{const s=stats(aiRid(m)),v=((s.avg??7)*s.rs.length+14)/(s.rs.length+2);return {m,s,k:v+rnd(m)*4}}).sort((a,b)=>b.k-a.k).slice(0,4);
+  $("oAi").innerHTML=rk.length?rk.map(({m,s})=>`<button type="button" data-ai="${esc(m.id)}" aria-pressed="${oAiPick===m.id}"><span class="nm">${esc(m.name)}</span><span class="ds">${esc(m.desc)}</span><span class="fl">${mixText(m.mix)}</span>${mixBar(m.mix)}${m.how?`<span class="note">🔥 ${esc(m.how)}</span>`:""}<span class="note">${s.rs.length?`みんなの点数 ${f1(s.avg)}点（${s.rs.length}回）`:"まだ誰も採点していません"}</span></button>`).join(""):`<span class="note">${AIMIX.length?"この好みに合う候補がありません":"候補を読み込み中です"}</span>`;
+  $("oAiMore").hidden=pool.length<=4;
+}
+$("oTaste").onclick=e=>{const b=e.target.closest("[data-taste]");if(!b)return;oTaste=b.dataset.taste;oAiSeed=0;oAiPick=null;renderAi()};
+$("oAi").onclick=e=>{const b=e.target.closest("[data-ai]");if(!b)return;oAiPick=oAiPick===b.dataset.ai?null:b.dataset.ai;if(oAiPick)$("oRecipe").value="";renderAi()};
+$("oAiMore").onclick=()=>{oAiSeed++;renderAi()};
+$("oRecipe").addEventListener("change",()=>{if($("oRecipe").value){oAiPick=null;renderAi()}});
+
+// ---------- アイコン ----------
+let icFor=null,icPick="";
+function openIcon(u){icFor=u;icPick=staff[u]?.icon||"";$("icT").textContent=`${nameOf(u)}のアイコン`;renderIcons();$("icDlg").showModal()}
+function renderIcons(){const used=new Set(Object.entries(staff).filter(([u])=>u!==icFor).map(([,s])=>s.icon).filter(Boolean));
+  const l=[...ICON_FILES,...EMOJI];if(icPick&&!l.includes(icPick))l.unshift(icPick);
+  $("icGrid").innerHTML=l.map(ic=>`<button type="button" data-ic="${esc(ic)}" aria-pressed="${ic===icPick}" ${used.has(ic)?"disabled":""} aria-label="アイコン">${isImg(ic)?`<img src="${esc(ic)}" alt="" loading="lazy">`:esc(ic)}</button>`).join("")}
+$("icGrid").onclick=e=>{const b=e.target.closest("[data-ic]");if(!b||b.disabled)return;icPick=b.dataset.ic;renderIcons()};
+$("icFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const img=new Image();
+  img.onload=()=>{const z=160,c=document.createElement("canvas");c.width=c.height=z;const k=Math.min(img.width,img.height);c.getContext("2d").drawImage(img,(img.width-k)/2,(img.height-k)/2,k,k,0,0,z,z);icPick=c.toDataURL("image/jpeg",.82);URL.revokeObjectURL(img.src);renderIcons()};
+  img.onerror=()=>toast("この写真は読み込めませんでした");img.src=URL.createObjectURL(f)};
+const icSave=v=>{const u=icFor;if(!u||!staff[u])return;$("icDlg").close();wrap(()=>api.setStaff(u,{icon:v}),v?"アイコンを変えました":"アイコンを外しました")};
+$("icOk").onclick=()=>icSave(icPick);$("icNone").onclick=()=>icSave("");
 
 // ---------- storage ----------
 const KEY="shishaStaff1";
@@ -858,8 +943,9 @@ const wrap=async(p,ok)=>{try{await p();if(ok)toast(ok);if($("setDlg").open)rende
 $("ordForm").addEventListener("submit",e=>{
   e.preventDefault();
   const table=$("oTable").value.trim();if(!table){toast("卓番号を入れてください");return}
-  const o={id:uid(),table,recipeId:$("oRecipe").value||"",note:$("oNote").value.trim(),status:"new",by:me,maker:"",at:Date.now()};
-  wrap(async()=>{await api.addOrder(o);e.target.reset();$("ordDlg").close()},`${table}番の注文を受けました`);
+  const am=oAiPick&&AIMIX.find(m=>m.id===oAiPick),rid=am?aiRid(am):($("oRecipe").value||"");
+  const o={id:uid(),table,recipeId:rid,note:$("oNote").value.trim(),status:"new",by:me,maker:"",at:Date.now()};
+  wrap(async()=>{if(am&&!recipes.some(r=>r.id===rid))await api.addRecipe({id:rid,title:am.name,mix:am.mix,genres:[],grams:am.grams||null,how:am.desc+(am.how?"\n"+am.how:""),by:"ai",at:Date.now()});await api.addOrder(o);e.target.reset();oAiPick=null;$("ordDlg").close()},`${table}番の注文を受けました`);
 });
 function moveOrder(id,to){
   const now=Date.now(),p={status:to};
@@ -912,7 +998,7 @@ function setMe(sid){me=sid;try{sid?localStorage.setItem(ME_KEY,sid):localStorage
 function showGate(){
   gSel=null;$("gAdmin").setAttribute("aria-pressed","false");
   const l=staffList();
-  $("gNames").innerHTML=l.length?l.map(([u,s])=>`<button type="button" data-sid="${esc(u)}" aria-pressed="false">${esc(s.name)}</button>`).join(""):`<p style="margin:0">まだスタッフがいません。ボスが「設定」でスタッフを足してください。</p>`;
+  $("gNames").innerHTML=l.length?l.map(([u,s])=>`<button type="button" data-sid="${esc(u)}" aria-pressed="false">${avatar(u,44)}<span>${esc(s.name)}</span></button>`).join(""):`<p style="margin:0">まだスタッフがいません。ボスが「設定」でスタッフを足してください。</p>`;
   $("gPinL").hidden=$("gBtn").hidden=$("gErr").hidden=true;$("gPin").value="";
   $("gate").classList.add("on");
 }
@@ -940,7 +1026,7 @@ let askFn=null;
 function ask(title,text,fn,ok="消す"){$("askOk").textContent=ok;$("askT").textContent=title;$("askP").textContent=text;askFn=fn;$("askDlg").showModal()}
 $("askOk").onclick=()=>{$("askDlg").close();const f=askFn;askFn=null;f?.()};
 async function patchRecipes(fn){for(const r of recipes.slice()){const p=fn(r);if(p)await api.patchRecipe(r.id,p)}}
-const row=(kind,key,val,canDel=true)=>`<div class="srow"><input type="text" value="${esc(val)}" data-v="${esc(key)}" aria-label="${esc(val)}の名前">${kind==="s"?`<input type="password" class="pin" data-pin="${esc(key)}" inputmode="numeric" placeholder="新パスワード" aria-label="${esc(val)}の新しいパスワード" autocomplete="new-password">`:""}<button type="button" data-ren="${kind}" data-v="${esc(key)}">変える</button>${kind==="s"?`<button type="button" data-reset="${esc(key)}">リセット</button>`:""}${canDel?`<button type="button" data-del="${kind}" data-v="${esc(key)}" aria-label="${esc(val)}を消す">消す</button>`:""}</div>`;
+const row=(kind,key,val,canDel=true)=>`<div class="srow">${kind==="s"?`<button type="button" class="icb" data-icon="${esc(key)}" aria-label="${esc(val)}のアイコンを変える">${avatar(key,30)}</button>`:""}<input type="text" value="${esc(val)}" data-v="${esc(key)}" aria-label="${esc(val)}の名前">${kind==="s"?`<input type="password" class="pin" data-pin="${esc(key)}" inputmode="numeric" placeholder="新パスワード" aria-label="${esc(val)}の新しいパスワード" autocomplete="new-password">`:""}<button type="button" data-ren="${kind}" data-v="${esc(key)}">変える</button>${kind==="s"?`<button type="button" data-reset="${esc(key)}">リセット</button>`:""}${canDel?`<button type="button" data-del="${kind}" data-v="${esc(key)}" aria-label="${esc(val)}を消す">消す</button>`:""}</div>`;
 function renderSet(){
   $("sTtl").value=cfg.title||DEF.title;$("sSub").value=cfg.sub||DEF.sub;$("sCoal").value=coalMin();
   $("sLen").innerHTML=[3,4,5,6,7,8].map(n=>`<option value="${n}">${n}桁</option>`).join("");$("sLen").value=pinLen();
