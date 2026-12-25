@@ -165,7 +165,7 @@ header p{font-size:13px}
 nav{position:fixed;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));z-index:6;margin:0;justify-content:space-around;padding:8px 6px;border-radius:26px;background:rgba(20,10,34,.82);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 10px 40px #000a;max-width:560px;margin-inline:auto}
 nav a{flex:1;text-align:center;border:0!important;padding:6px 4px;font-size:12px;position:relative;border-radius:18px}
 nav a::before{display:block;font-size:22px;line-height:1.3;filter:grayscale(1) brightness(1.5)}
-nav a[data-v=orders]::before{content:"🔥"}nav a[data-v=recipes]::before{content:"📖"}nav a[data-v=staff]::before{content:"🏆"}
+nav a[data-v=orders]::before{content:"🔥"}nav a[data-v=recipes]::before{content:"📖"}nav a[data-v=staff]::before{content:"🏆"}nav a[data-v=howto]::before{content:"🎬"}
 nav a[aria-current=page]{color:var(--ink);background:rgba(199,125,255,.14)}
 nav a[aria-current=page]::before{filter:drop-shadow(0 0 8px var(--brass))}
 nav a span{position:absolute;top:2px;left:calc(50% + 8px);margin:0;background:var(--hot);color:#fff;box-shadow:0 0 10px var(--hot)}
@@ -225,6 +225,21 @@ dialog{background:rgba(20,11,34,.92);backdrop-filter:blur(20px);border-radius:24
 .aisug .ds{font-size:14px;line-height:1.5}
 .aisug .fl{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}
 .rtitle{font-weight:800;color:var(--brass);font-size:16px}
+.outb{font-style:normal;font-size:11px;font-weight:800;padding:1px 7px;border-radius:9px;background:#d64545;color:#fff;margin-left:4px;text-decoration:none;display:inline-block}
+.fl span.out{text-decoration:line-through;opacity:.65}
+.fl span.out::after{content:"切れ";font-size:10px;font-weight:800;margin-left:3px;padding:0 5px;border-radius:8px;background:#d64545;color:#fff;text-decoration:none;display:inline-block}
+.chip.isout{text-decoration:line-through;opacity:.7}
+.outchips .chip{border-color:#d64545}
+#outBox{border:1px solid var(--line);border-radius:16px;padding:12px}
+#outBox h2{margin-top:0}
+.vids{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.vid{display:grid;gap:8px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.vid b{font-size:16px}
+.vid video,.vid iframe{width:100%;border:0;border-radius:12px;background:#000;display:block}
+.vid video{max-height:70vh}
+.vid iframe{aspect-ratio:9/16;max-height:70vh}
+.vid iframe.wide{aspect-ratio:16/9}
+.vid .acts{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <style id="thMarble" media="not all">
 :root{color-scheme:light;
@@ -405,6 +420,7 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
       <a href="#orders" data-v="orders">注文<span id="nOrd" hidden></span></a>
       <a href="#recipes" data-v="recipes">レシピ</a>
       <a href="#staff" data-v="staff">スタッフ成績</a>
+      <a href="#howto" data-v="howto">作り方</a>
     </nav>
   </div>
 </header>
@@ -415,6 +431,11 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
     <section class="bar2">
       <span class="note" id="coalNote"></span>
       <button class="btn" id="ordBtn">＋ 注文を受ける</button>
+    </section>
+    <section id="outBox">
+      <h2>🚫 在庫切れの味 <span id="c-out"></span></h2>
+      <div class="chips outchips" id="outList"></div>
+      <button type="button" class="btn ghost sm" id="outBtn" style="margin-top:10px">切れた味を登録・もどす</button>
     </section>
     <div class="cols">
       <div class="col" data-s="new"><h2>受付 <span id="c-new"></span></h2><div class="stack" id="o-new"></div></div>
@@ -454,6 +475,15 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
     <section><p class="note" style="margin:0">自己採点の平均・作った回数・考えたレシピの数。点数はどれも本人がログインしてつけたものです。</p></section>
     <section><h2>並び替え</h2><div class="chips" id="stSort"></div></section>
     <section><div class="stat" id="stat"></div></section>
+  </div>
+
+  <!-- 作り方 -->
+  <div id="v-howto" hidden>
+    <section class="bar2">
+      <span class="note">シーシャの作り方を動画で見られます。</span>
+      <button class="btn" id="vidBtn">＋ 動画を貼る</button>
+    </section>
+    <section><div class="vids" id="vids"></div></section>
   </div>
 
   <div class="theme"><label for="thSel" style="display:inline;font-size:14px">見た目を選ぶ</label>
@@ -548,6 +578,31 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
   </div>
 </dialog>
 
+<!-- 在庫切れ -->
+<dialog id="outDlg">
+  <div class="dlg">
+    <h3>在庫切れの味</h3>
+    <p class="note">切れた味を押すと「切れ」になります。入荷したら、もう一度押すと元にもどります。切れた味の入った組み合わせは、AIのおすすめに出なくなります。</p>
+    <div class="srow"><select id="outBrand" class="bsel" aria-label="ブランドで絞る"></select><input type="search" id="outQ" placeholder="名前でさがす" aria-label="フレーバーを名前でさがす"></div>
+    <div class="chips pick" id="outPick" style="max-height:46vh;overflow:auto"></div>
+    <div class="acts"><button type="button" class="btn" data-close>閉じる</button></div>
+  </div>
+</dialog>
+
+<!-- 動画を貼る -->
+<dialog id="vidDlg">
+  <form class="dlg" id="vidForm">
+    <h3>動画を貼る</h3>
+    <label class="lab">題名<input type="text" id="vTitle" placeholder="例：炭の置き方（ゆずき流）" maxlength="60"></label>
+    <label class="lab">動画のリンク<input type="url" id="vUrl" placeholder="https://youtu.be/..." inputmode="url"></label>
+    <p class="note">おすすめ：YouTubeに「限定公開」で動画を上げて、そのリンクを貼ってください。この画面の中でそのまま再生できます。TikTokやInstagramなどのリンクも貼れます（押すと開きます）。</p>
+    <div class="acts">
+      <button type="button" class="btn ghost" data-close>やめる</button>
+      <button class="btn">貼る</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 設定 -->
 <dialog id="setDlg">
   <div class="dlg set">
@@ -640,7 +695,8 @@ const pinLen=()=>Math.min(8,Math.max(3,+cfg.pinLen||3));
 const pinBad=v=>!new RegExp(`^[0-9]{${pinLen()}}$`).test(v)?`パスワードは${pinLen()}桁の数字にしてください`:"";
 let admMode=false;
 const admHash=()=>cfg.adminPin||null;
-let flBrand={},brSel={r:"",a:"",s:""};
+let flBrand={},brSel={r:"",a:"",s:"",o:""},OUT=new Set(),VBASE=[],VUSER=[];
+const isOut=f=>OUT.has(f),outTag=f=>OUT.has(f)?`<em class="outb">切れ</em>`:"",hasOut=r=>names(r).some(isOut);
 const NB="（ブランドなし）";
 const brands=()=>[...new Set(flavorList.map(f=>flBrand[f]||""))].sort((a,b)=>(a===""?1:0)-(b===""?1:0)||a.localeCompare(b,"ja"));
 const inBr=(f,b)=>!b||(b===NB?!flBrand[f]:flBrand[f]===b);
@@ -656,6 +712,7 @@ const nameOf=id=>id==="ai"?"AI":staff[id]?.name||"名前なし";
 const rName=r=>r.title||names(r).join(" × ");
 let ICON_FILES=[],AIMIX=[];
 fetch("icons/list.json?"+Date.now()).then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)){ICON_FILES=l;render()}}).catch(()=>{});
+fetch("videos.json?"+Date.now()).then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)){VBASE=l;render()}}).catch(()=>{});
 fetch("aimix.json?"+Date.now()).then(r=>r.ok?r.json():[]).then(l=>{if(Array.isArray(l)){AIMIX=l;if($("ordDlg").open)renderAi()}}).catch(()=>{});
 const EMOJI=["🦊","🐺","🐱","🐼","🐯","🦉","🐸","🐙","🦄","🐲","🌙","🔥","💎","🎧","🍑","🍋","🍇","🌵","👾","🎲"];
 const isImg=ic=>/^(data:image\/|icons\/)/.test(ic||"");
@@ -671,12 +728,12 @@ function stats(id){
   return {rs,avg,makers};
 }
 const mixBar=mix=>`<div class="mix" aria-hidden="true">${(mix||[]).map((m,i)=>`<i style="width:${+m.pct||0}%;background:${COL[i%COL.length]}"></i>`).join("")}</div>`;
-const mixText=(mix,hit=()=>false)=>(mix||[]).map((m,i)=>`<span class="${hit(m.name)?"hit":""}">${esc(m.name)}<small>${esc(m.pct)}%</small></span>`).join("");
+const mixText=(mix,hit=()=>false)=>(mix||[]).map((m,i)=>`<span class="${hit(m.name)?"hit":""}${isOut(m.name)?" out":""}">${esc(m.name)}<small>${esc(m.pct)}%</small></span>`).join("");
 
 // ---------- views ----------
 function setView(){
-  const h=location.hash.slice(1);view=["orders","recipes","staff"].includes(h)?h:"orders";
-  for(const v of["orders","recipes","staff"])$("v-"+v).hidden=v!==view;
+  const h=location.hash.slice(1);view=["orders","recipes","staff","howto"].includes(h)?h:"orders";
+  for(const v of["orders","recipes","staff","howto"])$("v-"+v).hidden=v!==view;
   document.querySelectorAll("nav a").forEach(a=>a.dataset.v===view?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
   render();
 }
@@ -687,7 +744,7 @@ function renderWho(){
   const set=admin?`<button id="setBtn">設定</button>${admMode?`<button id="admOut">管理者をやめる</button>`:""}`:"";
   $("who").innerHTML=(n?`<button class="meav" data-icon="${esc(me)}" aria-label="自分のアイコンを変える">${avatar(me,34)}</button><span>ログイン中：<b>${esc(n)}</b></span><button id="logout">ログアウト</button>`
     :`<span>${local?"この端末だけのお試しモード・":""}ログインしていません</span><button id="login">スタッフログイン</button>`)+set;
-  $("addBtn").disabled=!can();$("ordBtn").disabled=!can();$("rBtn").disabled=!can();
+  $("addBtn").disabled=!can();$("ordBtn").disabled=!can();$("vidBtn").disabled=!can();$("rBtn").disabled=!can();
   $("rT").textContent=can()?`${n}が作ったら何点？（自己採点）`:"点数を入れるにはスタッフログインが必要です";
   $("aBy").textContent=n?`${n}の自己採点として残ります`:"";
   $("ttl").textContent=cfg.title||DEF.title;$("sub").textContent=cfg.sub||DEF.sub;document.title="シーシャ "+(cfg.title||DEF.title);
@@ -700,6 +757,8 @@ function render(){
   if(view==="orders")renderOrders();
   if(view==="recipes")renderRecipes();
   if(view==="staff")renderStaff();
+  if(view==="howto")renderHowto();
+  if($("outDlg").open)renderOut();
   if(openId)renderDet();
 }
 
@@ -728,6 +787,10 @@ function ringHtml(t){const m=mins(t),c=coalMin(),left=Math.max(0,c-m),p=Math.min
 function coalCls(t){const left=coalMin()-mins(t);return left<=0?"due":left<=coalMin()/2?"c-near":"c-far"}
 function renderOrders(){
   $("coalNote").textContent=`炭交換の目安：${coalMin()}分ごと`;
+  const ol=[...OUT].filter(f=>flavorList.includes(f)).sort((a,b)=>a.localeCompare(b,"ja"));
+  $("c-out").textContent=ol.length?ol.length+"種類":"";
+  $("outList").innerHTML=ol.length?ol.map(f=>`<button type="button" class="chip" data-back="${esc(f)}" title="押すと入荷にもどします">${esc(f)}</button>`).join(""):`<span class="note">いまはありません（全部そろっています）</span>`;
+  $("outBtn").hidden=!can();
   for(const s of["new","making","served"]){
     const l=orders.filter(o=>o.status===s).sort((a,b)=>s==="served"?(coalMin()-mins(a.coalAt||a.servedAt))-(coalMin()-mins(b.coalAt||b.servedAt)):(a.at||0)-(b.at||0));
     $("o-"+s).innerHTML=l.map(ordCard).join("")||`<div class="empty" style="padding:18px">なし</div>`;
@@ -753,7 +816,7 @@ function renderRecipes(){
   const fls=Object.keys(cnt).filter(f=>!brSel.r||inBr(f,brSel.r)||sel.flavors.has(f)).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b,"ja"));
   [...sel.genres].forEach(g=>{if(!G().includes(g))sel.genres.delete(g)});
   $("genres").innerHTML=G().map(g=>`<button class="chip" data-g="${esc(g)}" aria-pressed="${sel.genres.has(g)}">${esc(g)}<small>${recipes.filter(r=>(r.genres||[]).includes(g)).length}</small></button>`).join("");
-  $("flavors").innerHTML=fls.length?fls.map(f=>`<button class="chip" data-f="${esc(f)}" aria-pressed="${sel.flavors.has(f)}">${esc(f)}<small>${cnt[f]}</small></button>`).join(""):`<span class="note">${brSel.r?"このブランドのフレーバーはありません":"まだレシピに使われたフレーバーがありません。上でブランドを選ぶと全部出ます"}</span>`;
+  $("flavors").innerHTML=fls.length?fls.map(f=>`<button class="chip${isOut(f)?" isout":""}" data-f="${esc(f)}" aria-pressed="${sel.flavors.has(f)}">${esc(f)}${outTag(f)}<small>${cnt[f]}</small></button>`).join(""):`<span class="note">${brSel.r?"このブランドのフレーバーはありません":"まだレシピに使われたフレーバーがありません。上でブランドを選ぶと全部出ます"}</span>`;
   const q=sel.q.trim();
   const shown=recipes.filter(r=>{
     const fl=names(r),gs=r.genres||[];
@@ -769,7 +832,7 @@ function renderRecipes(){
       ${r.title?`<div class="rtitle">${r.by==="ai"?"🤖 ":""}${esc(r.title)}</div>`:""}
       <div class="row"><div class="fl">${mixText(r.mix,hit)}</div><div class="score"><b>${f1(s.avg)}</b><small>総合・${s.rs.length}回</small></div></div>
       ${mixBar(r.mix)}
-      <div class="tags">${esc((r.genres||[]).join("・"))}${r.grams?`　葉 ${esc(r.grams)}g`:""}</div>
+      <div class="tags">${esc((r.genres||[]).join("・"))}${r.grams?`　葉 ${esc(r.grams)}g`:""}${hasOut(r)?`<em class="outb">切れた味あり</em>`:""}</div>
       ${s.makers.length?`<div class="makers">${s.makers.map(m=>`<span>${esc(m.m)} ${f1(m.avg)}点${m.n>1?`（${m.n}回）`:""}</span>`).join("")}</div>`:""}
     </button>`).join(""):`<div class="empty">${recipes.length?"この条件のレシピはまだありません":"まだレシピがありません。<br>スタッフログインして「＋ 新しいレシピ」から始めてください"}</div>`;
 }
@@ -828,7 +891,7 @@ function even(){const l=formFl();const base=Math.floor(100/(l.length||1));aPct={
 function renderForm(){
   fillBr("aBrand","a","ぜんぶのメーカー");const q=$("aFlQ").value.trim();
   const fls=[...new Set([...flavorList,...recipes.flatMap(names)])].filter(f=>aPick.includes(f)||(inBr(f,brSel.a)&&(!q||f.includes(q)))).sort((a,b)=>(aPick.includes(b)-aPick.includes(a))||a.localeCompare(b,"ja"));
-  $("aFlPick").innerHTML=fls.map(f=>`<button type="button" class="chip" data-p="${esc(f)}" aria-pressed="${aPick.includes(f)}">${esc(f)}</button>`).join("");
+  $("aFlPick").innerHTML=fls.map(f=>`<button type="button" class="chip${isOut(f)?" isout":""}" data-p="${esc(f)}" aria-pressed="${aPick.includes(f)}">${esc(f)}${outTag(f)}</button>`).join("");
   $("aGen").innerHTML=G().map(g=>`<button type="button" class="chip" data-g="${esc(g)}" aria-pressed="${aGen.has(g)}">${esc(g)}</button>`).join("");
   renderRatio();
 }
@@ -877,7 +940,7 @@ $("ordBtn").onclick=()=>{
   if(!myName()){showGate();return}
   const l=recipes.map(r=>({r,s:stats(r.id)})).sort((a,b)=>(b.s.avg??-1)-(a.s.avg??-1));
   oTaste="おまかせ";oAiPick=null;oAiSeed=0;renderAi();
-  $("oRecipe").innerHTML=`<option value="">レシピなし（メモに書く）</option>`+l.map(({r,s})=>`<option value="${esc(r.id)}">${esc(rName(r))}${s.avg!=null?`（${f1(s.avg)}点）`:""}</option>`).join("");
+  $("oRecipe").innerHTML=`<option value="">レシピなし（メモに書く）</option>`+l.map(({r,s})=>`<option value="${esc(r.id)}">${esc(rName(r))}${s.avg!=null?`（${f1(s.avg)}点）`:""}${hasOut(r)?"【切れた味あり】":""}</option>`).join("");
   $("ordDlg").showModal();
 };
 $("detDlg").addEventListener("close",()=>openId=null);
@@ -886,7 +949,7 @@ $("detDlg").addEventListener("close",()=>openId=null);
 const TASTES=["おまかせ","甘い","さっぱり","フルーツ","ミント・ひんやり","お茶・花","デザート","変わり種"];
 let oTaste="おまかせ",oAiPick=null,oAiSeed=0;
 const aiRid=m=>"ai-"+m.id;
-function aiPool(){return AIMIX.filter(m=>(m.mix||[]).every(x=>flavorList.includes(x.name))).filter(m=>oTaste==="おまかせ"||(m.tags||[]).includes(oTaste)).filter(m=>{const s=stats(aiRid(m));return !(s.rs.length>=3&&s.avg<5)})}
+function aiPool(){return AIMIX.filter(m=>(m.mix||[]).every(x=>flavorList.includes(x.name)&&!isOut(x.name))).filter(m=>oTaste==="おまかせ"||(m.tags||[]).includes(oTaste)).filter(m=>{const s=stats(aiRid(m));return !(s.rs.length>=3&&s.avg<5)})}
 function renderAi(){
   $("oTaste").innerHTML=TASTES.map(t=>`<button type="button" class="chip" data-taste="${t}" aria-pressed="${t===oTaste}">${t}</button>`).join("");
   const pool=aiPool(),rnd=m=>{let h=(oAiSeed+1)*9973;for(const c of m.id)h=(h*31+c.charCodeAt(0))|0;h^=h>>>13;h=Math.imul(h,1597334677);return ((h>>>0)%1000)/1000};
@@ -912,20 +975,66 @@ $("icFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)retur
 const icSave=v=>{const u=icFor;if(!u||!staff[u])return;$("icDlg").close();wrap(()=>api.setStaff(u,{icon:v}),v?"アイコンを変えました":"アイコンを外しました")};
 $("icOk").onclick=()=>icSave(icPick);$("icNone").onclick=()=>icSave("");
 
+// ---------- 在庫切れ ----------
+function renderOut(){
+  fillBr("outBrand","o","ぜんぶのメーカー");const q=$("outQ").value.trim();
+  const l=flavorList.filter(f=>inBr(f,brSel.o)&&(!q||f.includes(q))).sort((a,b)=>(isOut(b)-isOut(a))||a.localeCompare(b,"ja"));
+  $("outPick").innerHTML=l.map(f=>`<button type="button" class="chip" data-out="${esc(f)}" aria-pressed="${isOut(f)}">${esc(f)}${outTag(f)}</button>`).join("")||`<span class="note">見つかりません</span>`;
+}
+$("outBtn").onclick=()=>{if(!can()){showGate();return}$("outQ").value="";renderOut();$("outDlg").showModal()};
+$("outBrand").onchange=e=>{brSel.o=e.target.value;renderOut()};
+$("outQ").addEventListener("input",renderOut);
+$("outPick").onclick=e=>{const b=e.target.closest("[data-out]");if(!b)return;if(!can()){toast("スタッフログインが必要です");return}const f=b.dataset.out,on=!isOut(f);
+  wrap(()=>api.setOut(f,on),on?`${f}を「切れ」にしました`:`${f}を入荷にもどしました`)};
+$("outList").onclick=e=>{const b=e.target.closest("[data-back]");if(!b)return;if(!can()){toast("スタッフログインが必要です");return}const f=b.dataset.back;
+  ask(`${f}を入荷にもどしますか？`,"在庫切れの表示が消えて、AIのおすすめにもまた出るようになります。",()=>wrap(()=>api.setOut(f,false),`${f}を入荷にもどしました`),"もどす")};
+
+// ---------- 作り方の動画 ----------
+const ytId=u=>{const m=String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([A-Za-z0-9_-]{6,})/);return m?m[1]:""};
+const isFile=u=>/^videos\/[^?#]+\.(mp4|webm|mov|m4v)$/i.test(u)||/^https:\/\/[^\s]+\.(mp4|webm|mov|m4v)(\?[^\s]*)?$/i.test(u);
+function vidPlayer(v){
+  const u=v.src||v.url||"";
+  if(isFile(u))return `<video controls playsinline preload="metadata" src="${esc(u)}"${v.poster?` poster="${esc(v.poster)}"`:""}></video>`;
+  const y=ytId(u);if(y)return `<iframe class="${/shorts\//.test(u)?"":"wide"}" src="https://www.youtube-nocookie.com/embed/${esc(y)}" title="${esc(v.title||"動画")}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  if(/^https:\/\//.test(u))return `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener noreferrer">▶ 開いて見る</a>`;
+  return `<span class="note">この動画は開けません</span>`;
+}
+function renderHowto(){
+  const all=[...VBASE.map(v=>({...v,base:true})),...VUSER.slice().sort((a,b)=>(a.at||0)-(b.at||0))];
+  $("vids").innerHTML=all.length?all.map(v=>`<div class="vid"><b>${esc(v.title||"動画")}</b>${v.desc?`<span class="note">${esc(v.desc)}</span>`:""}${vidPlayer(v)}
+    <span class="note">${v.base?"お店の基本の動画":`貼った人：${esc(nameOf(v.by))}`}</span>
+    ${!v.base&&(admin||(me&&v.by===me))?`<div class="acts"><button type="button" class="btn ghost sm danger" data-vdel="${esc(v.id)}">消す</button></div>`:""}</div>`).join(""):`<div class="empty">まだ動画がありません。</div>`;
+}
+$("vidBtn").onclick=()=>{if(!myName()){showGate();return}$("vidForm").reset();$("vidDlg").showModal()};
+$("vidForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const title=$("vTitle").value.trim(),url=$("vUrl").value.trim();
+  if(!title){toast("題名を入れてください");return}
+  if(!/^https:\/\/\S+$/.test(url)){toast("https:// から始まるリンクを貼ってください");return}
+  const v={id:uid(),title,url,by:me,at:Date.now()};
+  wrap(async()=>{await api.addVid(v);$("vidDlg").close()},"動画を貼りました");
+});
+$("vids").onclick=e=>{const b=e.target.closest("[data-vdel]");if(!b)return;const v=VUSER.find(x=>x.id===b.dataset.vdel);if(!v)return;
+  ask("この動画を消しますか？","「作り方」から消えます（動画そのものは消えません）。",()=>wrap(()=>api.delVid(v),"消しました"))};
+
 // ---------- storage ----------
 const KEY="shishaStaff1";
 const L={
-  load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"{}");recipes=d.recipes||[];flavorList=d.flavors||[];flBrand=d.flBrand||{};staff=d.staff||{};scores=d.scores||{};orders=d.orders||[];cfg={...DEF,...(d.cfg||{})}}catch{}},
-  save(){try{localStorage.setItem(KEY,JSON.stringify({recipes,flavors:flavorList,flBrand,staff,scores,orders,cfg}))}catch{}}
+  load(){try{const d=JSON.parse(localStorage.getItem(KEY)||"{}");recipes=d.recipes||[];flavorList=d.flavors||[];flBrand=d.flBrand||{};staff=d.staff||{};scores=d.scores||{};orders=d.orders||[];OUT=new Set(d.out||[]);VUSER=d.vids||[];cfg={...DEF,...(d.cfg||{})}}catch{}},
+  save(){try{localStorage.setItem(KEY,JSON.stringify({recipes,flavors:flavorList,flBrand,staff,scores,orders,out:[...OUT],vids:VUSER,cfg}))}catch{}}
 };
 const loc=fn=>{fn();L.save();render()};
 const api={
   async addFlavor(n,b=""){if(flavorList.includes(n))return;if(local)return loc(()=>{flavorList.push(n);if(b)flBrand[n]=b});await db.doc("flsets/"+flId(b||"-")).set({brand:b||"",names:firebase.firestore.FieldValue.arrayUnion(n),at:Date.now()},{merge:true})},
   async renameBrand(ob,nb,map){const pairs=flavorList.filter(f=>flBrand[f]===ob).map(f=>[f,map(f)]);
-    if(local)return loc(()=>{for(const[o,n]of pairs){flavorList=flavorList.map(x=>x===o?n:x);delete flBrand[o];flBrand[n]=nb}});
-    await db.doc("flsets/"+flId(nb)).set({brand:nb,names:firebase.firestore.FieldValue.arrayUnion(...pairs.map(p=>p[1])),at:Date.now()},{merge:true});
+    if(local)return loc(()=>{for(const[o,n]of pairs){flavorList=flavorList.map(x=>x===o?n:x);delete flBrand[o];flBrand[n]=nb;if(OUT.delete(o))OUT.add(n)}});
+    const outs=pairs.filter(p=>OUT.has(p[0])).map(p=>p[1]);
+    await db.doc("flsets/"+flId(nb)).set({brand:nb,names:firebase.firestore.FieldValue.arrayUnion(...pairs.map(p=>p[1])),...(outs.length?{out:firebase.firestore.FieldValue.arrayUnion(...outs)}:{}),at:Date.now()},{merge:true});
     if(flId(nb)!==flId(ob))await db.doc("flsets/"+flId(ob)).delete();return pairs},
-  async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n]});await db.doc("flsets/"+flId(flBrand[n]||"-")).set({names:firebase.firestore.FieldValue.arrayRemove(n)},{merge:true})},
+  async delFlavor(n){if(local)return loc(()=>{flavorList=flavorList.filter(x=>x!==n);delete flBrand[n];OUT.delete(n)});await db.doc("flsets/"+flId(flBrand[n]||"-")).set({names:firebase.firestore.FieldValue.arrayRemove(n),out:firebase.firestore.FieldValue.arrayRemove(n)},{merge:true})},
+  async setOut(n,on){if(local)return loc(()=>on?OUT.add(n):OUT.delete(n));const F=firebase.firestore.FieldValue;await db.doc("flsets/"+flId(flBrand[n]||"-")).set({out:on?F.arrayUnion(n):F.arrayRemove(n)},{merge:true})},
+  async addVid(v){if(local)return loc(()=>VUSER.push(v));await db.doc("config/videos").set({items:firebase.firestore.FieldValue.arrayUnion(v),at:Date.now()},{merge:true})},
+  async delVid(v){if(local)return loc(()=>VUSER=VUSER.filter(x=>x.id!==v.id));await db.doc("config/videos").set({items:firebase.firestore.FieldValue.arrayRemove(v),at:Date.now()},{merge:true})},
   async addRecipe(o){if(local)return loc(()=>recipes.push(o));await db.doc("recipes/"+o.id).set(o)},
   async patchRecipe(id,p){if(local)return loc(()=>Object.assign(recipes.find(r=>r.id===id),p));await db.doc("recipes/"+id).update(p)},
   async delRecipe(id){if(local)return loc(()=>recipes=recipes.filter(r=>r.id!==id));await db.doc("recipes/"+id).delete()},
@@ -1108,7 +1217,8 @@ const timer=setTimeout(()=>{if(!db)goLocal();else $("status").textContent="お�
   let first=true;
   db.doc("config/main").onSnapshot(s=>{cfg=s.exists?{...DEF,...s.data()}:{...DEF};render()},()=>{});
   db.collection("recipes").onSnapshot(s=>{recipes=rows(s);render()},fail);
-  db.collection("flsets").onSnapshot(s=>{const l=[],fb={},seen=new Set();rows(s).forEach(d=>(d.names||[]).forEach(n=>{if(!seen.has(n)){seen.add(n);l.push(n);if(d.brand)fb[n]=d.brand}}));flavorList=l;flBrand=fb;render()},fail);
+  db.collection("flsets").onSnapshot(s=>{const l=[],fb={},seen=new Set(),out=new Set();rows(s).forEach(d=>{(d.names||[]).forEach(n=>{if(!seen.has(n)){seen.add(n);l.push(n);if(d.brand)fb[n]=d.brand}});(d.out||[]).forEach(n=>out.add(n))});flavorList=l;flBrand=fb;OUT=out;render()},fail);
+  db.doc("config/videos").onSnapshot(s=>{VUSER=s.exists&&Array.isArray(s.data().items)?s.data().items:[];render()},()=>{});
   db.collection("orders").onSnapshot(s=>{orders=rows(s);render()},fail);
   db.collection("staff").onSnapshot(s=>{
     staff={};s.docs.forEach(d=>staff[d.id]=d.data());
