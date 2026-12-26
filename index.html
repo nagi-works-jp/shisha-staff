@@ -386,6 +386,23 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
 .theme{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:28px 0 10px;font-size:14px;color:var(--sub)}
 .theme select{width:auto;min-width:12em}
 </style>
+<style id="gateCompact">
+/* ログイン画面：ロゴだけ・小さく・1画面に収める（どの見た目でも） */
+html #gate{place-items:center;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));height:100dvh;overflow:auto}
+html #gate .box{width:min(340px,100%);gap:12px;text-align:center}
+html #gate .glogo{width:min(120px,22vh);height:min(120px,22vh);margin:0 auto 4px}
+html #gate h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html #gate #gateMsg{display:none}
+html #gate .gnames{grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+html #gate .gnames button{min-height:0;padding:8px 4px;gap:4px;font-size:13px;letter-spacing:.02em;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+html #gate .gnames .av{--s:34px!important}
+html #gate .gnames p{grid-column:1/-1;font-size:13px}
+html #gate label{font-size:13px;text-align:left}
+html #gate input{min-height:44px;font-size:18px}
+html #gate .gfoot{display:flex;gap:8px}
+html #gate .gfoot .btn{flex:1;min-height:36px;padding:6px 8px;font-size:13px;letter-spacing:.02em}
+body:has(#gate.on) nav{display:none}
+</style>
 </head>
 <body>
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
@@ -394,13 +411,12 @@ label input,label textarea,label select,.lab .chips{color:var(--ink)}
     <h2 id="gateT">スタッフログイン</h2>
     <p id="gateMsg">自分の名前を選んで、パスワードを入れてください。</p>
     <div class="gnames" id="gNames"></div>
-    <button type="button" class="btn ghost" id="gAdmin" aria-pressed="false">管理者</button>
     <label id="gPinL" hidden><span id="gPinT">パスワード</span>
       <input type="password" id="gPin" inputmode="numeric" maxlength="12" autocomplete="off">
     </label>
     <p id="gErr" style="color:var(--hot);font-weight:700" hidden></p>
     <button class="btn" id="gBtn" hidden>ログイン</button>
-    <button type="button" class="btn ghost" id="gLook">登録しないで見るだけ</button>
+    <div class="gfoot"><button type="button" class="btn ghost" id="gAdmin" aria-pressed="false">管理者</button><button type="button" class="btn ghost" id="gLook">見るだけ</button></div>
   </form>
 </div>
 
